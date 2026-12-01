@@ -300,3 +300,26 @@ def test_api_parity_device_linearization_and_timings():
     )
     assert res_nd.diagnostics["leakage"] is None
     assert res_nd.diagnostics["optimization"]["linearization"] == "full"
+
+
+def test_deduplicated_axis_features_matches_full_record_weighted_standardization():
+    """_deduplicated_axis_features matches prepare_reference(F[has], 'euclidean') without (n, d) alloc."""
+    from lowrank.diagnostics import prepare_reference
+    from lowrank.nd import _deduplicated_axis_features
+    from lowrank.splitters.common.leakage_metrics import axis_features
+
+    rng = np.random.default_rng(17)
+    # 5 unique entities with skewed multiplicities across 100 records + 10 missing
+    fmap = {f"e{i}": rng.normal(loc=i * 2.0, scale=1.5, size=12).astype(np.float32) for i in range(5)}
+    keys = [f"e{0}"] * 40 + [f"e{1}"] * 25 + [f"e{2}"] * 15 + [f"e{3}"] * 10 + [f"e{4}"] * 10 + [f"m{j}" for j in range(10)]
+    records = [{"a": k} for k in keys]
+
+    vals_ref, F_ref, has_ref, metric_ref = axis_features(records, fmap, "a", "euclidean")
+    prep_ref = prepare_reference(F_ref[has_ref], "euclidean").numpy()
+
+    vals_u, has_u, uniq_u, inv_u, metric_u = _deduplicated_axis_features(records, fmap, "a", "euclidean")
+    assert vals_u == vals_ref
+    assert np.array_equal(has_u, has_ref)
+    assert metric_u == metric_ref == "euclidean"
+    reconstructed = uniq_u[inv_u]
+    assert np.allclose(reconstructed, prep_ref, atol=1e-5, rtol=1e-5)

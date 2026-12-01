@@ -19,6 +19,9 @@
   - Stratified `interpolate_to_random(..., strata=...)` preserves per-stratum
     counts under `hardness < 1`, and `_build_strata_plan` bounds per-stratum
     corridors so independent assignments cannot violate the global corridor.
+  - `LowRankNDSplitter` now deduplicates entity IDs before building feature
+    matrices (`_deduplicated_axis_features`), preserving exact record-weighted
+    Euclidean standardization without allocating an `(n, d)` matrix.
   - Symmetric swap search in `_weighted_polish`, per-target-fold boundary pooling
     in `_batched_swap_polish`, `torch.long` fold-size counters in FM loops,
     float64 accumulation in `FactorOps.batched_sums(precise=True)`, chunked

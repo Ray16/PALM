@@ -75,6 +75,77 @@ def _offdiag_mass(B):
     return offdiagonal_mass(B)
 
 
+def _deduplicated_axis_features(records, fmap, axis, metric=None):
+    """Build record-weighted standardized unique features without allocating (n, d).
+
+    Returns ``(vals, has, unique_prepared, row_to_unique, metric)`` where
+    ``unique_prepared`` has shape ``(u, d)`` and ``row_to_unique`` maps each
+    featured record position ``flatnonzero(has)`` into ``unique_prepared``.
+    """
+    from lowrank.splitters.common.feature_preparation import choose_metric
+    from lowrank.splitters.common.pairwise_similarity import check_metric
+
+    vals = [str(r[axis]) for r in records]
+    n = len(vals)
+    has = np.zeros(n, dtype=bool)
+    uniq_map = {}
+    uniq_vecs = []
+    uniq_counts = []
+    val_inv = []
+    dim = 0
+    for i, v in enumerate(vals):
+        uid = uniq_map.get(v)
+        if uid is not None:
+            has[i] = True
+            uniq_counts[uid] += 1
+            val_inv.append(uid)
+            continue
+        f = fmap.get(v)
+        if f is not None and np.any(f):
+            vec = np.asarray(f, dtype=np.float32).ravel()
+            if dim == 0:
+                dim = int(vec.shape[0])
+            elif vec.shape[0] != dim:
+                raise ValueError(f"axis {axis!r}: inconsistent feature length")
+            uid = len(uniq_vecs)
+            uniq_map[v] = uid
+            uniq_vecs.append(vec)
+            uniq_counts.append(1)
+            has[i] = True
+            val_inv.append(uid)
+    if not uniq_vecs:
+        return vals, has, None, None, None
+    F_u = np.vstack(uniq_vecs).astype(np.float32, copy=False)
+    if not np.isfinite(F_u).all():
+        raise ValueError(f"axis {axis!r}: impute non-finite features explicitly")
+    if metric is None:
+        metric = choose_metric(F_u)
+    check_metric(metric)
+    if metric == "tanimoto" and not np.all((F_u == 0) | (F_u == 1)):
+        raise ValueError(
+            f"axis {axis!r}: tanimoto needs binary, non-negative features; "
+            "pass a different metric for this axis"
+        )
+    if metric == "euclidean":
+        counts = np.asarray(uniq_counts, dtype=np.float64)
+        n_has = float(counts.sum())
+        tiny = float(np.finfo(np.float32).tiny)
+        scale = np.maximum(np.abs(F_u).max(axis=0).astype(np.float64), tiny)
+        work = F_u.astype(np.float64) / scale
+        mean = (counts[:, None] * work).sum(axis=0) / n_has
+        diff = work - mean
+        denom_n = max(1.0, n_has - 1.0) if n_has > 1.0 else 1.0
+        var = (counts[:, None] * (diff * diff)).sum(axis=0) / denom_n
+        std = np.sqrt(np.maximum(var, 0.0))
+        denom = np.maximum(std + 1e-8 / scale, tiny)
+        prepared_u = (diff / denom).astype(np.float32)
+    else:
+        prepared_u = F_u
+    unique, uniq_inv = np.unique(prepared_u, axis=0, return_inverse=True)
+    inverse = uniq_inv[np.asarray(val_inv, dtype=np.int64)]
+    return vals, has, unique, inverse, metric
+
+
 def _build_nd_factor(
     records,
     afm,
@@ -95,24 +166,12 @@ def _build_nd_factor(
     n = len(records)
     blocks, used, diagnostics = [], [], {}
     for axis in afm:
-        vals, F, has, metric = axis_features(
+        vals, has, unique, inverse, metric = _deduplicated_axis_features(
             records, afm[axis], axis, axis_metrics.get(axis)
         )
         parts = []
-        if F is not None and has.any():
-            # Preserve record-weighted standardization, then factor each unique
-            # prepared row once. Deduplicate by entity ID first in O(n) to avoid
-            # sorting the full (n, d) float matrix when components repeat.
-            prepared = prepare_reference(F[has], metric).numpy()
+        if unique is not None and has.any():
             rows = np.flatnonzero(has)
-            featured_vals = np.asarray([vals[i] for i in rows])
-            _, first_pos, val_inv = np.unique(
-                featured_vals, return_index=True, return_inverse=True
-            )
-            unique, uniq_inv = np.unique(
-                prepared[first_pos], axis=0, return_inverse=True
-            )
-            inverse = uniq_inv[val_inv]
             B_f, _, info = nystrom_features(
                 unique,
                 rank=rank,
