@@ -31,7 +31,7 @@ def validate_fold_weights(weights, k):
 
 
 class FactorOps:
-    def __init__(self, B):
+    def __init__(self, B, device: str | None = None):
         import torch
 
         self.torch = torch
@@ -43,7 +43,7 @@ class FactorOps:
             finite = np.isfinite(self.B.data).all()
             self.device = "cpu"
         else:
-            self.device = "cuda" if torch.cuda.is_available() else "cpu"
+            self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
             self.B = torch.as_tensor(B, dtype=torch.float32, device=self.device)
             finite = bool(torch.isfinite(self.B).all())
         self.shape = self.B.shape
@@ -126,7 +126,10 @@ class FactorOps:
             oh_s = oh[:, : e - s]
             oh_s.zero_()
             oh_s.scatter_(0, lab_stack[:, s:e], 1.0)
-            P_all += (oh_s @ self.B[s:e]).double()
+            if precise:
+                P_all += oh_s.double() @ self.B[s:e].double()
+            else:
+                P_all += (oh_s @ self.B[s:e]).double()
         if not precise:
             P_all = P_all.to(self.B.dtype)
         return list(P_all.split(k, dim=0))

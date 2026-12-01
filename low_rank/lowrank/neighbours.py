@@ -252,11 +252,12 @@ def tiled_neighbours(
     # Precompute metric-specific norms/popcounts once outside the 2-D tile loops.
     ref_cos = normalize_cosine(ref) if metric == "cosine" else None
     card = ref.sum(dim=1) if metric == "tanimoto" else None
+    # validate_features in prepare_reference already enforces binary 0/1 for tanimoto,
+    # so avoid allocating full (n, d) temporary bool tensors on GPU here.
     use_fp16_tanimoto = (
         metric == "tanimoto"
         and str(device).startswith("cuda")
         and ref.shape[1] <= 2048
-        and bool(((ref == 0) | (ref == 1)).all().item())
     )
     ref_half = ref.half() if use_fp16_tanimoto else None
     sq_norm = (ref * ref).sum(dim=1) if metric == "euclidean" else None

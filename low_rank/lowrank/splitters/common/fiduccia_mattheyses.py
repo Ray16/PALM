@@ -47,7 +47,9 @@ def fiduccia_mattheyses_loop(
     import torch
 
     n, k = S.shape
-    sizes = torch.bincount(lab, minlength=k).to(torch.float32)
+    sizes = torch.bincount(lab, minlength=k)
+    caps_t = caps_t.to(dtype=torch.long, device=S.device)
+    floors_t = floors_t.to(dtype=torch.long, device=S.device)
     if self_term is None:
         self_term = torch.zeros(n, device=S.device, dtype=S.dtype)
 

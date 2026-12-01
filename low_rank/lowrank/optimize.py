@@ -27,13 +27,15 @@ from lowrank.splitters.common.fiduccia_mattheyses import fiduccia_mattheyses_loo
 # ── Hardness Interpolation ───────────────────────────────────────────────────
 
 
-def interpolate_to_random(labels, alpha: float, seed: int = 0) -> np.ndarray:
+def interpolate_to_random(labels, alpha: float, seed: int = 0, strata=None) -> np.ndarray:
     """Interpolate a split toward a random one, preserving exact block sizes.
 
     ``alpha=1`` leaves the split unchanged (hardest / lowest leakage); ``alpha=0``
     fully randomizes it. A seeded forward Fisher–Yates pass over a fixed random
     order of the points is run for its first ``m = round((1-alpha)·n)`` steps so
-    perturbations are nested across ``alpha`` for a fixed ``seed``.
+    perturbations are nested across ``alpha`` for a fixed ``seed``. When
+    ``strata`` is provided, the pass runs independently within each stratum so
+    both per-stratum and global fold counts are preserved.
     """
     alpha = float(alpha)
     if not np.isfinite(alpha) or not 0.0 <= alpha <= 1.0:
@@ -42,6 +44,21 @@ def interpolate_to_random(labels, alpha: float, seed: int = 0) -> np.ndarray:
         )
     labels = np.asarray(labels).copy()
     n = len(labels)
+    if strata is not None:
+        st = np.asarray(strata)
+        if st.shape != (n,):
+            raise ValueError(
+                f"strata must have one label per row ({n}); got shape {st.shape}"
+            )
+        _, inv = np.unique(st, return_inverse=True)
+        n_strata = int(inv.max()) + 1 if n else 0
+        for s in range(n_strata):
+            idx = np.flatnonzero(inv == s)
+            if len(idx) >= 2:
+                labels[idx] = interpolate_to_random(
+                    labels[idx], alpha, seed=seed + 1009 * (s + 1)
+                )
+        return labels
     m = int(round((1.0 - alpha) * n))
     if m >= 2:
         rng = np.random.default_rng(seed)
@@ -111,18 +128,44 @@ def _build_strata_plan(
             row_deficits[s] -= 1
             col_deficits[c] -= 1
 
+    plan_caps = np.empty((m_strata, k), dtype=int)
+    plan_flrs = np.empty((m_strata, k), dtype=int)
+    for s in range(m_strata):
+        sz = s_sizes[s]
+        if balance_slack > 0.0:
+            t = s_counts[s] * ratios
+            plan_caps[s] = np.maximum(np.floor(t * (1 + balance_slack) + 1e-9).astype(int), sz)
+            plan_flrs[s] = np.minimum(np.ceil(t * (1 - balance_slack) - 1e-9).astype(int), sz)
+        else:
+            plan_caps[s] = sz
+            plan_flrs[s] = sz
+    if balance_slack > 0.0 and m_strata > 0:
+        g_caps, g_flrs = capacity_corridor(n, splits, balance_slack)
+        # Ensure independent per-stratum corridors cannot sum outside the global corridor.
+        for c in range(k):
+            excess_cap = int(plan_caps[:, c].sum() - g_caps[c])
+            if excess_cap > 0:
+                slack = plan_caps[:, c] - s_sizes[:, c]
+                for s in np.argsort(-slack, kind="stable"):
+                    if excess_cap <= 0:
+                        break
+                    trim = min(int(slack[s]), excess_cap)
+                    plan_caps[s, c] -= trim
+                    excess_cap -= trim
+            excess_flr = int(g_flrs[c] - plan_flrs[:, c].sum())
+            if excess_flr > 0:
+                slack = s_sizes[:, c] - plan_flrs[:, c]
+                for s in np.argsort(-slack, kind="stable"):
+                    if excess_flr <= 0:
+                        break
+                    trim = min(int(slack[s]), excess_flr)
+                    plan_flrs[s, c] += trim
+                    excess_flr -= trim
     plan = []
     for s in range(m_strata):
         idx_np = np.flatnonzero(inv == s)
         idx_t = torch.as_tensor(idx_np, dtype=torch.long, device=device)
-        sz = s_sizes[s]
-        if balance_slack > 0.0:
-            t = len(idx_np) * ratios
-            caps = np.maximum(np.floor(t * (1 + balance_slack) + 1e-9).astype(int), sz)
-            flrs = np.minimum(np.ceil(t * (1 - balance_slack) - 1e-9).astype(int), sz)
-        else:
-            caps, flrs = sz.copy(), sz.copy()
-        plan.append((idx_np, idx_t, sz, caps, flrs))
+        plan.append((idx_np, idx_t, s_sizes[s], plan_caps[s], plan_flrs[s]))
     return plan
 
 
@@ -169,17 +212,35 @@ def _random_init_labels(
 
 
 def _centered_spectral_basis(ops, k: int):
-    """Compute standardized top centered principal components of factor ``B`` in O(n·r²)."""
+    """Compute standardized top centered principal components of factor ``B``."""
     import torch
 
     n, r = ops.shape
     top_m = min(r, max(k * 2, 6))
     if ops.sparse:
         mean = np.asarray(ops.B.mean(axis=0)).ravel().astype(np.float64)
-        gram = (ops.B.T @ ops.B).toarray().astype(np.float64) - n * np.outer(mean, mean)
-        _, evecs = np.linalg.eigh(0.5 * (gram + gram.T))
-        V = evecs[:, -top_m:][:, ::-1].copy()
-        Z_base = np.asarray(ops.B @ V, dtype=np.float64) - (mean @ V)[None, :]
+        if r > 512 and min(n, r) > top_m + 1:
+            from scipy.sparse.linalg import LinearOperator, svds
+
+            B_f64 = ops.B.astype(np.float64)
+
+            def matvec(v):
+                v = np.asarray(v, dtype=np.float64).ravel()
+                return np.asarray(B_f64 @ v, dtype=np.float64).ravel() - float(mean @ v)
+
+            def rmatvec(u):
+                u = np.asarray(u, dtype=np.float64).ravel()
+                return np.asarray(B_f64.T @ u, dtype=np.float64).ravel() - mean * float(u.sum())
+
+            op = LinearOperator((n, r), matvec=matvec, rmatvec=rmatvec, dtype=np.float64)
+            U, S_vals, _ = svds(op, k=top_m)
+            order = np.argsort(-S_vals)
+            Z_base = U[:, order] * S_vals[order][None, :]
+        else:
+            gram = (ops.B.T @ ops.B).toarray().astype(np.float64) - n * np.outer(mean, mean)
+            _, evecs = np.linalg.eigh(0.5 * (gram + gram.T))
+            V = evecs[:, -top_m:][:, ::-1].copy()
+            Z_base = np.asarray(ops.B @ V, dtype=np.float64) - (mean @ V)[None, :]
         basis = torch.as_tensor(Z_base, dtype=torch.float32, device=ops.device)
     else:
         mean = ops.B.mean(dim=0, dtype=torch.float64)
@@ -273,7 +334,9 @@ def _batched_balanced_lloyd(
     def cost_from_P(P_f64, lab):
         gram = (P_f64 @ P_f64.T).cpu().numpy()
         base = 0.5 * float(np.sum(W_np * gram))
-        return base + (local_term.cross(lab) if local_term is not None else 0)
+        return base + (
+            local_term.cross(lab, fold_weights=W_np) if local_term is not None else 0
+        )
 
     if init_labels is not None:
         labs = [ops.labels(init_labels, k)]
@@ -307,10 +370,6 @@ def _batched_balanced_lloyd(
 
     P_f64_list = ops.batched_sums(labs, k, precise=True)
     costs = [cost_from_P(P_f64_list[idx], labs[idx]) for idx in range(n_restarts)]
-    use_f32_sums = not ops.sparse and n <= 2048
-    P_mass_list = (
-        ops.batched_sums(labs, k, precise=False) if use_f32_sums else P_f64_list
-    )
 
     active = list(range(n_restarts))
     stop_reasons = ["max_iter"] * n_restarts
@@ -320,7 +379,7 @@ def _batched_balanced_lloyd(
     for _ in range(n_iter):
         if not active:
             break
-        masses = ops.mass_from_sums([P_mass_list[i] for i in active], k)
+        masses = ops.mass_from_sums([P_f64_list[i] for i in active], k)
         changed_indices, changed_labs = [], []
         for idx, M in zip(active, masses):
             iter_counts[idx] += 1
@@ -329,6 +388,8 @@ def _batched_balanced_lloyd(
                 scores = M
                 if linearization == "self_excluded":
                     scores[rows, lab] -= self_sim
+                if local_term is not None:
+                    scores = scores + local_term.block_mass(lab, k)
             else:
                 sub = (
                     self_sim[:, None] * W[:, lab].T
@@ -336,8 +397,8 @@ def _batched_balanced_lloyd(
                     else 0.0
                 )
                 scores = -(M.double() @ W.T - sub)
-            if local_term is not None:
-                scores += local_term.block_mass(lab, k)
+                if local_term is not None:
+                    scores = scores - local_term.block_mass(lab, k).double() @ W.T
             new_lab = _assign_with_plan(
                 scores, sizes, caps, floors, use_corridor, strata_plan
             )
@@ -349,15 +410,8 @@ def _batched_balanced_lloyd(
         if not changed_indices:
             break
         new_P_f64 = ops.batched_sums(changed_labs, k, precise=True)
-        new_P_mass = (
-            ops.batched_sums(changed_labs, k, precise=False)
-            if use_f32_sums
-            else new_P_f64
-        )
         next_active = []
-        for idx, new_lab, P64, Pm in zip(
-            changed_indices, changed_labs, new_P_f64, new_P_mass
-        ):
+        for idx, new_lab, P64 in zip(changed_indices, changed_labs, new_P_f64):
             new_cost = cost_from_P(P64, new_lab)
             if new_cost > costs[idx]:
                 rejected_proposals += 1
@@ -366,7 +420,6 @@ def _batched_balanced_lloyd(
             labs[idx] = new_lab
             costs[idx] = new_cost
             P_f64_list[idx] = P64
-            P_mass_list[idx] = Pm
             next_active.append(idx)
         active = next_active
 
@@ -448,12 +501,10 @@ def fm_polish(
     initial = lab.clone()
     self_sim = ops.diagonal()
 
-    S = ops.mass(lab, k)
     if local is not None:
         from .local import SparseTerm
 
         local = SparseTerm(local, device)
-        S += local.block_mass(lab, k)
 
     def sim_col(v):
         out = ops.column(v)
@@ -461,10 +512,12 @@ def fm_polish(
 
     def checked(final_labels, moves):
         before = ops.cost(initial, k, fold_weights) + (
-            local.cross(initial) if local is not None else 0
+            local.cross(initial, fold_weights=fold_weights) if local is not None else 0
         )
         after = ops.cost(final_labels, k, fold_weights) + (
-            local.cross(final_labels) if local is not None else 0
+            local.cross(final_labels, fold_weights=fold_weights)
+            if local is not None
+            else 0
         )
         return (
             (initial.cpu().numpy(), 0)
@@ -501,6 +554,9 @@ def fm_polish(
                 ops, lab, self_sim, k, tol=tol, max_swaps=max_moves
             )
         else:
+            S = ops.mass(lab, k)
+            if local is not None:
+                S += local.block_mass(lab, k)
             lab, moves = swap_polish(
                 sim_col,
                 lab,
@@ -514,8 +570,8 @@ def fm_polish(
             )
         return checked(lab, moves)
 
-    caps_t = torch.as_tensor(caps, device=device)
-    floors_t = torch.as_tensor(floors, device=device)
+    caps_t = torch.as_tensor(caps, dtype=torch.long, device=device)
+    floors_t = torch.as_tensor(floors, dtype=torch.long, device=device)
     if not ops.sparse and local is None and n > 256:
         lab, moves = _batched_fm_polish(
             ops,
@@ -527,6 +583,9 @@ def fm_polish(
             max_moves=max_moves,
         )
     else:
+        S = ops.mass(lab, k)
+        if local is not None:
+            S += local.block_mass(lab, k)
         lab, moves = fiduccia_mattheyses_loop(
             lab,
             S,
@@ -558,7 +617,9 @@ def _batched_fm_polish(
     k = int(caps_t.numel())
     max_moves = max_moves if max_moves is not None else n
     pool_cap = min(n, pool_size if pool_size is not None else max(256, 64 * k))
-    sizes = torch.bincount(lab, minlength=k).to(torch.float32)
+    sizes = torch.bincount(lab, minlength=k)
+    caps_t = caps_t.to(dtype=torch.long, device=lab.device)
+    floors_t = floors_t.to(dtype=torch.long, device=lab.device)
     moves = 0
 
     while moves < max_moves:
@@ -645,13 +706,27 @@ def _batched_swap_polish(
         margin = S_other.max(dim=1).values - cur
 
         pool_parts = []
+        per_target = max(16, (pf_cap + max(1, k - 1) - 1) // max(1, k - 1))
         for c in range(k):
             idx_c = torch.nonzero(lab == c).squeeze(1)
             if idx_c.numel() == 0:
                 continue
-            take = min(pf_cap, int(idx_c.numel()))
-            top_c = torch.topk(margin[idx_c], take).indices
-            pool_parts.append(idx_c[top_c])
+            if k == 2:
+                take = min(pf_cap, int(idx_c.numel()))
+                top_c = torch.topk(margin[idx_c], take).indices
+                pool_parts.append(idx_c[top_c])
+            else:
+                # Include top boundary candidates for EVERY destination fold b != c
+                # so k >= 3 does not starve fold pairs whose best swap partners
+                # are not top-ranked under max_{b != c} margin.
+                chosen_c = []
+                take_pair = min(per_target, int(idx_c.numel()))
+                for b in range(k):
+                    if b == c:
+                        continue
+                    pair_margin = S[idx_c, b] - cur[idx_c]
+                    chosen_c.append(idx_c[torch.topk(pair_margin, take_pair).indices])
+                pool_parts.append(torch.unique(torch.cat(chosen_c)))
         if len(pool_parts) < 2:
             break
 
@@ -832,7 +907,9 @@ def _weighted_polish(
 
     for _ in range(n if max_moves is None else max_moves):
         cross = M.double() @ W.T - diagonal[:, None] * W[:, lab].T
-        gains = cross[rows, lab, None] - cross + R - R[rows, lab, None]
+        if local is not None:
+            cross = cross + R.double() @ W.T
+        gains = cross[rows, lab, None] - cross
         gains[rows, lab] = -torch.inf
         if st_t is None:
             feasible = (sizes[lab] - 1 >= floors[lab])[:, None] & (sizes + 1 <= caps)[
@@ -847,9 +924,13 @@ def _weighted_polish(
         best = (tol, None)
         for a in range(k):
             ia_all = torch.nonzero(lab == a).ravel()
-            for b in range(a + 1, k):
+            if not len(ia_all):
+                continue
+            for b in range(k):
+                if a == b:
+                    continue
                 ib_all = torch.nonzero(lab == b).ravel()
-                if not len(ia_all) or not len(ib_all):
+                if not len(ib_all):
                     continue
                 if st_t is None:
                     strata_pairs = [(ia_all, ib_all)]
@@ -880,7 +961,7 @@ def _weighted_polish(
                             )
                     else:
                         for u in candidates.tolist():
-                            edge = W[a, b] * ops.column(u)[ib] + local.column(u)[ib]
+                            edge = W[a, b] * (ops.column(u)[ib] + local.column(u)[ib])
                             values = gains[u, b] + gains[ib, a] - 2 * edge
                             j = int(torch.argmax(values))
                             if float(values[j]) > best[0]:
@@ -931,7 +1012,9 @@ def optimize_restarts(
 
     def objective(labels):
         return ops.cost(labels, len(splits), fold_weights) + (
-            local_cost.cross(labels) if local_cost is not None else 0
+            local_cost.cross(labels, fold_weights=fold_weights)
+            if local_cost is not None
+            else 0
         )
 
     t_lloyd0 = time.perf_counter()

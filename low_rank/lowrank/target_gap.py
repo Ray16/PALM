@@ -134,6 +134,15 @@ class GapCalibrator:
         if (self.mode == "linear" or len(self.probe_alphas) < 2
                 or len(self.probe_gaps) != len(self.probe_alphas)):
             return None
+        cache_key = (
+            self.mode,
+            self.increasing,
+            tuple(self.probe_alphas),
+            tuple(self.probe_gaps),
+        )
+        cached = getattr(self, "_knots_cache", None)
+        if cached is not None and cached[0] == cache_key:
+            return cached[1]
         from sklearn.isotonic import isotonic_regression
 
         aa = np.asarray(self.probe_alphas, dtype=float)
@@ -141,6 +150,7 @@ class GapCalibrator:
         order = np.argsort(aa)
         aa, gg = aa[order], gg[order]
         gg = isotonic_regression(gg, increasing=self.increasing)
+        self._knots_cache = (cache_key, (aa, gg))
         return aa, gg
 
     def _use_piecewise(self) -> bool:
@@ -240,29 +250,60 @@ def calibrate_gap(feature_data: Dict, X: np.ndarray, y: np.ndarray, task_type: s
                   dataset: str = "", verbose: bool = False) -> GapCalibrator:
     """Fit ``gap ≈ b + a·alpha`` from triplicate probe splits at ``alphas``.
 
-    Runs ``len(alphas) × len(seeds)`` splits (default 5×3 = 15), measures the mean
-    gap per alpha, and least-squares fits the line. Reports R² and Spearman of the
-    (alpha, gap) probe points so the caller can see how linear/monotone the dial is
-    on this dataset before trusting an inversion.
+    Computes the hardened (``alpha=1.0``) split once per seed and applies
+    ``interpolate_to_random`` across ``alphas`` (identical to running
+    ``split(..., hardness=alpha)`` per alpha, without repeating factorization
+    and optimization). Reports R² and Spearman of the (alpha, gap) probe points.
     """
     from scipy.stats import spearmanr
+    from lowrank.splitters import SplitSpec, split
+    from lowrank.eval.model_eval import evaluate_gap
+    from .optimize import interpolate_to_random
+
+    ids = list(feature_data)
+    names_list = list(names)
+    train_name = "train" if "train" in names_list else names_list[0]
+    test_name = "test" if "test" in names_list else names_list[-1]
+    name_to_idx = {nm: idx for idx, nm in enumerate(names_list)}
+    tr_idx, te_idx = name_to_idx[train_name], name_to_idx[test_name]
+
+    base_labels = {}
+    for seed in seeds:
+        res = split(
+            "lowrank",
+            feature_data,
+            SplitSpec(list(splits), names_list, seed=seed),
+            leakage_diagnostic="none",
+        )
+        base_labels[seed] = np.array(
+            [name_to_idx[res.assignment[i]] for i in ids], dtype=np.int64
+        )
 
     probe_alphas: List[float] = []
     probe_gaps: List[float] = []
     probe_std: List[float] = []
     for alpha in alphas:
-        m = measure_gap(feature_data, X, y, task_type, alpha,
-                        seeds=seeds, splits=splits, names=names)
-        if np.isnan(m["gap_mean"]):
+        gaps: List[float] = []
+        for seed in seeds:
+            lab = interpolate_to_random(base_labels[seed], float(alpha), seed=seed)
+            tr = np.flatnonzero(lab == tr_idx)
+            te = np.flatnonzero(lab == te_idx)
+            g = evaluate_gap(X, y, task_type, tr, te, seed=seed)
+            gg = g.get("gen_gap")
+            if gg not in (None, ""):
+                gaps.append(float(gg))
+        if not gaps:
             if verbose:
                 print(f"  [calibrate] alpha={alpha:.2f}: no valid gap, skipped")
             continue
-        probe_alphas.append(m["alpha"])
-        probe_gaps.append(m["gap_mean"])
-        probe_std.append(m["gap_std"])
+        gap_mean = float(np.mean(gaps))
+        gap_std = float(np.std(gaps))
+        probe_alphas.append(float(alpha))
+        probe_gaps.append(gap_mean)
+        probe_std.append(gap_std)
         if verbose:
-            print(f"  [calibrate] alpha={alpha:.2f}  gap={m['gap_mean']:.3f}"
-                  f"±{m['gap_std']:.3f}  leakage={m['leakage_mean']:.3f}")
+            print(f"  [calibrate] alpha={alpha:.2f}  gap={gap_mean:.3f}"
+                  f"±{gap_std:.3f}")
 
     if len(probe_alphas) < 2:
         raise ValueError(

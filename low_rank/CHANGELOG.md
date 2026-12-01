@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+- Critical-review correctness and efficiency hardening:
+  - `_cut_acceptance` never falls back to an uncalibrated point estimate when
+    sampled `cut_relative_error` has `ci95=None` (`insufficient_mass`), preserving
+    finite-sample coverage guarantees.
+  - Importance-reweighted recursive ridge-leverage-score sampling (`landmark="rls"`)
+    using Horvitz–Thompson-scaled `D W D` and adaptive spectral-tail ridge `lam`,
+    and honoring explicit `power_landmarks=False`.
+  - `must_link_groups(..., linkage="centroid")` now compares exact mean
+    cross-cluster factor similarity against `tau**kernel_power`.
+  - `interpolate_groups_to_random` re-packs heterogeneous groups when pairwise
+    swaps are blocked at exact counts (`epsilon=0.0`), preserving intact groups
+    and capacities.
+  - `local.py` (`normalize_components`, `SparseTerm`) now supports CSR sparse
+    factors and consistent `fold_weights` across Lloyd, FM, and grouped paths.
+  - Stratified `interpolate_to_random(..., strata=...)` preserves per-stratum
+    counts under `hardness < 1`, and `_build_strata_plan` bounds per-stratum
+    corridors so independent assignments cannot violate the global corridor.
+  - Symmetric swap search in `_weighted_polish`, per-target-fold boundary pooling
+    in `_batched_swap_polish`, `torch.long` fold-size counters in FM loops,
+    float64 accumulation in `FactorOps.batched_sums(precise=True)`, chunked
+    `normalize_cosine`, `svds` sparse spectral basis for `r > 512`, cached
+    `GapCalibrator._knots()`, single-split-per-seed `calibrate_gap`, skipped
+    redundant ungrouped FM warm-start polish, eliminated wasted `ops.mass` calls
+    in `fm_polish` and GPU bool allocations in `tiled_neighbours`, and exposed
+    `linearization`, `device`, `"local_graph_s"` timing, and n-D `leakage_diagnostic`.
 - Boundary-pool refinement (`_batched_fm_polish` and `_batched_swap_polish`) for
   dense factors above 256 rows, reducing per-move/swap cost from $O(nr)$ to $O(Cr)$
   with periodic $O(nkr)$ pool refreshes while preserving exact monotonicity.

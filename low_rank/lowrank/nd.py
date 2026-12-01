@@ -197,8 +197,11 @@ class LowRankNDSplitter(BaseSplitter):
         factor_backend: str = "nystrom"
         on_rank_failure: str = "warn"
         init: str = "random"  # random | spectral | hybrid
+        linearization: str = "self_excluded"  # self_excluded | full
+        device: Optional[str] = None
         strata: Optional[object] = None
-        power_landmarks: bool = False
+        power_landmarks: Optional[bool] = None
+        leakage_diagnostic: Optional[str] = None  # none | exact | auto
         cut_rel_tol: float = 0.1
         cut_abs_floor: float = 1e-3
 
@@ -215,6 +218,7 @@ class LowRankNDSplitter(BaseSplitter):
             "factor_backend",
             "on_rank_failure",
             "init",
+            "linearization",
             "strata",
         ):
             schema["properties"][name] = shared[name]
@@ -245,6 +249,7 @@ class LowRankNDSplitter(BaseSplitter):
                 factor_backend=p.factor_backend,
                 on_failure=p.on_rank_failure,
                 power_landmarks=p.power_landmarks,
+                device=p.device,
                 cut_rel_tol=p.cut_rel_tol,
                 cut_abs_floor=p.cut_abs_floor,
             ),
@@ -268,18 +273,30 @@ class LowRankNDSplitter(BaseSplitter):
             fold_weights=p.fold_weights,
             init=p.init,
             strata=strata_arr,
+            linearization=p.linearization,
         )
         opt_s = time.perf_counter() - t_opt0
 
         if p.hardness is not None:
-            best_labels = interpolate_to_random(best_labels, p.hardness, seed=spec.seed)
+            best_labels = interpolate_to_random(
+                best_labels, p.hardness, seed=spec.seed, strata=strata_arr
+            )
 
         labels = np.asarray(best_labels)
         assignment = assign_split_names(list(range(n)), labels, spec.splits, spec.names)
 
         t_diag0 = time.perf_counter()
         leak, per_axis, weighted_leak = (None, None, None)
-        if p.score_exact_leakage and n <= _LEAKAGE_MAX_N:
+        diag_mode = p.leakage_diagnostic
+        if diag_mode not in (None, "none", "exact", "auto"):
+            raise ValueError("leakage_diagnostic must be none, exact or auto")
+        if diag_mode is None:
+            run_exact = bool(p.score_exact_leakage and n <= _LEAKAGE_MAX_N)
+        elif diag_mode == "auto":
+            run_exact = n <= 2000
+        else:
+            run_exact = diag_mode == "exact"
+        if run_exact:
             leak, per_axis = macro_axis_lpi(
                 records, afm, labels, axis_metrics=p.axis_metrics
             )

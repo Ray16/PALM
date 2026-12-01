@@ -69,6 +69,7 @@ def must_link_groups(
     *,
     B: Optional[np.ndarray] = None,
     linkage: str = "single",
+    kernel_power: int = 1,
 ) -> np.ndarray:
     """Capped linkage groups of the ``sim >= tau`` top-k graph. Returns (n,) group ids."""
     if cap_rule not in ("freeze", "skip"):
@@ -90,6 +91,7 @@ def must_link_groups(
         if (linkage == "centroid" and B is not None and np.asarray(B).shape[1] > 0)
         else None
     )
+    tau_factor = float(tau) ** max(1, int(kernel_power))
 
     def find(a):
         while parent[a] != a:
@@ -110,11 +112,11 @@ def must_link_groups(
         if frozen[a] or frozen[b]:
             continue
         if G_sum is not None and (size[a] > 1 or size[b] > 1):
-            na = float(np.linalg.norm(G_sum[a]))
-            nb = float(np.linalg.norm(G_sum[b]))
-            if na > 1e-12 and nb > 1e-12:
-                if float(np.dot(G_sum[a], G_sum[b]) / (na * nb)) < tau:
-                    continue
+            mean_cross_sim = float(np.dot(G_sum[a], G_sum[b])) / (
+                float(size[a]) * float(size[b])
+            )
+            if mean_cross_sim < tau_factor:
+                continue
         parent[b] = a
         size[a] += size[b]
         if G_sum is not None:
@@ -233,13 +235,13 @@ class _State:
         base = 0.5 * float(np.sum(self.W * (self.P @ self.P.T)))
         if self.R is not None:
             coo = self.R.tocoo()
-            base += 0.5 * float(coo.data[self.lab[coo.row] != self.lab[coo.col]].sum())
+            base += 0.5 * float((coo.data * self.W[self.lab[coo.row], self.lab[coo.col]]).sum())
         return base
 
     def costs(self) -> np.ndarray:
         c = self.M @ self.W.T - self.self_sim[:, None] * self.W[:, self.lab].T
         if self.R_mass is not None:
-            c = c + (self.R_deg[:, None] - self.R_mass)
+            c = c + (self.R_mass @ self.W.T)
         return c
 
     def reductions(self) -> np.ndarray:
@@ -483,7 +485,7 @@ def _fm_groups(st: _State, caps, floors, tol: float = 1e-6, max_moves=None, n_ca
                     - 2.0 * st.W[a, bb] * (st.G[uu] @ G_blk[bb].T)
                 )
                 if st.R is not None:
-                    gain = gain - 2.0 * st.R[uu][:, ib].toarray()
+                    gain = gain - 2.0 * st.W[a, bb] * st.R[uu][:, ib].toarray()
                 gain[~feas] = -np.inf
                 t, j = np.unravel_index(int(np.argmax(gain)), gain.shape)
                 if gain[t, j] > best[0]:
@@ -590,9 +592,10 @@ def grouped_split(
                     w, caps, floors, lab, time_limit=feasibility_seconds
                 )
                 feasibility_solves += 1
+        local_g = _contract_local(local, mem, n) if local is not None else None
         for _ in range(n_iter):
-            st = _State(G, w, lab, k, fold_weights, _contract_local(local, mem, n))
-            old_G, old_w, old_mem, old_broken = G, w, mem, broken
+            st = _State(G, w, lab, k, fold_weights, local_g)
+            old_G, old_w, old_mem, old_broken, old_local_g = G, w, mem, broken, local_g
             new = _weighted_peel(-st.costs(), w, caps, floors)
             G, w, new, mem, b2 = _repair(
                 B,
@@ -610,19 +613,18 @@ def grouped_split(
             )
             if strict and not in_corridor(new, w):
                 rejected_capacity_proposals += 1
-                G, w, mem, broken = old_G, old_w, old_mem, old_broken
+                G, w, mem, broken, local_g = old_G, old_w, old_mem, old_broken, old_local_g
                 break
-            if (
-                _State(G, w, new, k, fold_weights, _contract_local(local, mem, n)).leakage()
-                > st.leakage()
-            ):
-                G, w, mem, broken = old_G, old_w, old_mem, old_broken
+            if b2 > 0 and local is not None:
+                local_g = _contract_local(local, mem, n)
+            if _State(G, w, new, k, fold_weights, local_g).leakage() > st.leakage():
+                G, w, mem, broken, local_g = old_G, old_w, old_mem, old_broken, old_local_g
                 break
             broken += b2
             if len(new) == len(lab) and np.array_equal(new, lab):
                 break
             lab = new
-        st = _State(G, w, lab, k, fold_weights, _contract_local(local, mem, n))
+        st = _State(G, w, lab, k, fold_weights, local_g)
         obj = st.leakage()
         candidates.append((obj, st, mem, broken, r is None))
         if best is None or obj < best[0]:
@@ -711,6 +713,7 @@ def interpolate_groups_to_random(
     rng = np.random.default_rng(seed)
     order = rng.permutation(m)
     partners = (rng.random(m) * np.arange(1, m + 1)).astype(np.int64)
+    skipped = 0
     for t in range(1, steps):
         u, v = int(order[t]), int(order[partners[t]])
         a, b = int(g_lab[u]), int(g_lab[v])
@@ -724,4 +727,29 @@ def interpolate_groups_to_random(
             sizes[a] -= dw
             sizes[b] += dw
             g_lab[u], g_lab[v] = b, a
+        else:
+            skipped += 1
+    # When exact counts or tight corridors block pairwise swaps of heterogeneous
+    # groups, re-pack the selected prefix of groups with random preferences
+    # while keeping the remaining (m - steps) groups fixed and intact.
+    if skipped > 0 and steps >= 2:
+        chosen = order[:steps]
+        fixed_mask = np.ones(m, dtype=bool)
+        fixed_mask[chosen] = False
+        fixed_sz = np.bincount(g_lab[fixed_mask], weights=w[fixed_mask], minlength=k).astype(np.int64)
+        rem_caps = np.maximum(0, caps - fixed_sz)
+        rem_flrs = np.maximum(0, floors - fixed_sz)
+        w_sub = w[chosen]
+        cand = _weighted_peel(rng.random((len(chosen), k)), w_sub, rem_caps, rem_flrs)
+        cand_sz = fixed_sz + np.bincount(cand, weights=w_sub, minlength=k).astype(np.int64)
+        if not bool(((cand_sz >= floors) & (cand_sz <= caps)).all()):
+            try:
+                cand = _whole_group_assignment(
+                    w_sub, rem_caps, rem_flrs, cand, time_limit=1.0
+                )
+                cand_sz = fixed_sz + np.bincount(cand, weights=w_sub, minlength=k).astype(np.int64)
+            except Exception:  # noqa: BLE001 — keep feasible swap state if MILP fails
+                cand = None
+        if cand is not None and bool(((cand_sz >= floors) & (cand_sz <= caps)).all()):
+            g_lab[chosen] = cand
     return _expand_group_labels(members, g_lab, n)

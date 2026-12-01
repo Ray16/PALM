@@ -34,13 +34,22 @@ def validate_features(X, metric):
     return X
 
 
-def normalize_cosine(X):
+def normalize_cosine(X, block_size: int = 8192):
     torch = _get_torch()
-    # Accumulate the norm in float64 so large finite float32 inputs do not
-    # overflow to an infinite norm and silently become zero vectors.
-    work = X.double()
-    norm = torch.linalg.vector_norm(work, dim=1, keepdim=True).clamp_min(COSINE_EPS)
-    return (work / norm).to(X.dtype)
+    # Accumulate row norms in float64 chunks so large finite float32 inputs do
+    # not overflow to an infinite norm or allocate a full (n, d) float64 copy.
+    n = X.shape[0]
+    if n <= block_size:
+        work = X.double()
+        norm = torch.linalg.vector_norm(work, dim=1, keepdim=True).clamp_min(COSINE_EPS)
+        return (work / norm).to(X.dtype)
+    out = torch.empty_like(X)
+    for start in range(0, n, block_size):
+        end = min(n, start + block_size)
+        work = X[start:end].double()
+        norm = torch.linalg.vector_norm(work, dim=1, keepdim=True).clamp_min(COSINE_EPS)
+        out[start:end] = (work / norm).to(X.dtype)
+    return out
 
 
 def aligned_similarity(A, B, metric):

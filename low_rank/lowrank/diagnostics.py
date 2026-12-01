@@ -236,13 +236,17 @@ def _cut_acceptance(cut_rel: dict, abs_upper: float, cut_mass: float, rel_tol: f
     """Decide whether the returned cut is trustworthy at the audited tolerance."""
     rel_est = cut_rel.get("estimate")
     ci = cut_rel.get("ci95")
-    rel_upper = ci[1] if ci is not None else rel_est
+    is_exact = bool(cut_rel.get("exact", False))
+    # Never fall back to an uncalibrated point estimate when the sampled ratio
+    # interval is undefined (insufficient denominator mass); only exact audits
+    # or an established upper confidence bound may certify cut_relative_error.
+    rel_upper = ci[1] if ci is not None else (rel_est if is_exact else None)
     below_floor = abs_upper <= abs_floor
-    if rel_est is None:
+    if rel_upper is None:
         accepted = below_floor
         status = "accepted_below_abs_floor" if accepted else "unresolved_low_cut_mass"
     else:
-        rel_ok = rel_upper is not None and rel_upper <= rel_tol
+        rel_ok = rel_upper <= rel_tol
         accepted = bool(rel_ok or below_floor)
         status = "accepted" if accepted else "rejected"
     return dict(

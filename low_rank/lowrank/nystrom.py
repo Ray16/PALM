@@ -37,13 +37,17 @@ class _LandmarkSampler:
     """Extend one seeded landmark sequence; do not restart selection at each rank."""
 
     def __init__(
-        self, Xt, metric, seed, method, *, kernel_power=1, power_landmarks=False
+        self, Xt, metric, seed, method, *, kernel_power=1, power_landmarks=None
     ):
         import torch
 
         self.X, self.metric, self.method = Xt, metric, method
         self.kernel_power = int(kernel_power)
-        self.power_landmarks = bool(power_landmarks or method in ("kmeans||", "rls"))
+        self.power_landmarks = (
+            method in ("kmeans||", "rls")
+            if power_landmarks is None
+            else bool(power_landmarks)
+        )
         self._X_norm = normalize_cosine(Xt) if metric == "cosine" else None
         self._card = Xt.sum(1) if metric == "tanimoto" else None
         eligible = (
@@ -54,6 +58,7 @@ class _LandmarkSampler:
         self.pool = torch.nonzero(eligible).ravel()
         self.generator = torch.Generator(device=Xt.device).manual_seed(seed)
         self.chosen = []
+        self.chosen_probs = []
         self.selected = torch.zeros(len(Xt), dtype=torch.bool, device=Xt.device)
         self.min_dist = torch.ones(len(Xt), dtype=Xt.dtype, device=Xt.device)
         self.eligible = eligible
@@ -94,11 +99,18 @@ class _LandmarkSampler:
             weights = (self.eligible & ~self.selected).to(self.X.dtype)
         return weights
 
-    def _rls_weights(self):
-        """Approximate ridge leverage scores (Musco & Musco 2017) against current landmarks."""
+    def _rls_weights(self, target_rank: int | None = None):
+        """Importance-reweighted ridge leverage scores (Musco & Musco 2017).
+
+        Uses the reweighted subsample Gram matrix ``D W D`` (``D_jj = 1/sqrt(p_j)``)
+        so eigenvalues and the adaptive ridge parameter ``lam`` match the full
+        ``n_elig``-row kernel scale rather than the subsample size ``m``.
+        """
         import torch
 
         n = len(self.X)
+        m = len(self.chosen)
+        n_elig = max(1, len(self.pool))
         cur_idx = torch.as_tensor(self.chosen, dtype=torch.long, device=self.X.device)
         L_cur = self.X[cur_idx]
         if self.metric == "cosine":
@@ -114,8 +126,25 @@ class _LandmarkSampler:
         if self.power_landmarks and self.kernel_power > 1:
             W = W.pow(self.kernel_power)
         W = 0.5 * (W + W.T)
-        lam = max(1e-6, 0.1 * float(torch.trace(W).item()) / max(1, len(self.chosen)))
-        W_reg = W + lam * torch.eye(len(self.chosen), dtype=torch.float64, device=self.X.device)
+
+        probs = torch.as_tensor(
+            self.chosen_probs, dtype=torch.float64, device=self.X.device
+        ).clamp(min=1.0 / n_elig, max=1.0)
+        # Scale sampling probabilities so sum(1 / p_j) matches n_elig (Horvitz-Thompson scale)
+        inv_p_sum = float((1.0 / probs).sum().item())
+        if inv_p_sum > 0:
+            probs = (probs * (inv_p_sum / n_elig)).clamp(min=1e-12, max=1.0)
+        inv_sqrt_p = torch.rsqrt(probs)
+        DWD = W * (inv_sqrt_p[:, None] * inv_sqrt_p[None, :])
+        DWD = 0.5 * (DWD + DWD.T)
+        evals_dwd = torch.linalg.eigvalsh(DWD).clamp_min(0.0)
+        eff_r = max(1, min(m, int(target_rank) if target_rank else m))
+        # Adaptive ridge: tail spectral mass divided by effective rank
+        captured = float(evals_dwd[-eff_r:].sum().item())
+        tail = max(0.0, float(n_elig) - captured)
+        lam = max(1e-6, max(tail, 0.01 * float(n_elig)) / eff_r)
+
+        W_reg = W + torch.diag(lam * probs)
         try:
             L_chol = torch.linalg.cholesky(W_reg)
             use_chol = True
@@ -159,6 +188,7 @@ class _LandmarkSampler:
         import torch
 
         count = min(count, len(self.pool))
+        n_elig = max(1, len(self.pool))
         if self.method == "rls" and len(self.chosen) < count:
             if not self.chosen:
                 init_take = min(count, max(16, count // 4))
@@ -166,12 +196,14 @@ class _LandmarkSampler:
                 picks = torch.multinomial(
                     weights, init_take, replacement=False, generator=self.generator
                 )
+                p_init = min(1.0, init_take / n_elig)
                 for nxt in picks.tolist():
                     self.chosen.append(int(nxt))
+                    self.chosen_probs.append(p_init)
                     self.selected[int(nxt)] = True
             while len(self.chosen) < count:
                 take = min(len(self.chosen), count - len(self.chosen))
-                weights = self._rls_weights()
+                weights = self._rls_weights(target_rank=count)
                 avail = int((weights > 0).sum().item())
                 if avail < take:
                     weights = (self.eligible & ~self.selected).to(self.X.dtype)
@@ -179,11 +211,15 @@ class _LandmarkSampler:
                 take = min(take, avail)
                 if take < 1:
                     break
+                w_sum = float(weights.sum().item())
                 picks = torch.multinomial(
                     weights, take, replacement=False, generator=self.generator
                 )
-                for nxt in picks.tolist():
+                picked_w = weights[picks].tolist()
+                for nxt, wj in zip(picks.tolist(), picked_w):
                     self.chosen.append(int(nxt))
+                    p_j = min(1.0, max(1.0 / n_elig, take * float(wj) / max(w_sum, 1e-12)))
+                    self.chosen_probs.append(p_j)
                     self.selected[int(nxt)] = True
             return np.asarray(self.chosen, dtype=np.int64)
 
@@ -403,7 +439,8 @@ def nystrom_features(
     fold_weights=None,
     cut_rel_tol=0.1,
     cut_abs_floor=1e-3,
-    power_landmarks=False,
+    power_landmarks=None,
+    device=None,
     _partitioner=None,
     _prepared=False,
 ):
@@ -501,7 +538,7 @@ def nystrom_features(
     else:
         _array_plan(n, d, count, block_size, factor_memory_mb)
 
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    device = device or ("cuda" if torch.cuda.is_available() else "cpu")
     Xt = (
         torch.as_tensor(X, dtype=torch.float32, device=device)
         if _prepared

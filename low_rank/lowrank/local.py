@@ -39,17 +39,17 @@ def local_graph(X, metric, *, k=32, threshold=.4, neighbours=None):
 
 def normalize_components(B, graph, weight):
     """Return factor and sparse terms for L_global/mass_global + weight*L_local/mass_local."""
+    from .factors import offdiagonal_mass
+
     if not np.isfinite(weight) or weight < 0:
         raise ValueError("local_weight must be finite and non-negative")
-    total = B.sum(0, dtype=np.float64)
-    # Accumulate row norms in bounded blocks; avoid a full float64 factor copy.
-    diagonal = sum(float(np.square(B[s:s + 2048].astype(np.float64)).sum())
-                   for s in range(0, len(B), 2048))
-    global_mass = .5 * (float(total @ total) - diagonal)
+    global_mass = offdiagonal_mass(B)
     if global_mass <= np.finfo(float).eps:
         raise ValueError("normalized local objective requires positive global factor mass")
     local_mass = float(graph.sum() / 2)
-    return (B / np.float32(np.sqrt(global_mass)),
+    scale = np.float32(1.0 / np.sqrt(global_mass))
+    scaled_B = B * scale if sparse.issparse(B) else (B * scale)
+    return (scaled_B,
             graph * (weight / local_mass) if local_mass > 0 else graph.copy(),
             dict(global_factor_mass=global_mass, local_mass=local_mass, weight=float(weight)))
 
@@ -78,7 +78,10 @@ class SparseTerm:
         out[ix] = self.torch.as_tensor(self.R.data[start:end], dtype=out.dtype, device=self.device)
         return out
 
-    def cross(self, labels):
+    def cross(self, labels, fold_weights=None):
         lab = labels.cpu().numpy() if hasattr(labels, "cpu") else np.asarray(labels)
         coo = self.R.tocoo()
-        return .5 * float(coo.data[lab[coo.row] != lab[coo.col]].sum())
+        if fold_weights is None:
+            return .5 * float(coo.data[lab[coo.row] != lab[coo.col]].sum())
+        W = np.asarray(fold_weights, dtype=np.float64)
+        return .5 * float((coo.data * W[lab[coo.row], lab[coo.col]]).sum())

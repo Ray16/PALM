@@ -166,7 +166,7 @@ class LowRankSplitter(BaseSplitter):
         factor_memory_mb: Optional[float] = None
         eigen_rtol: float = 1e-8
         metric: Optional[str] = None
-        landmark: str = "kmeans++"  # kmeans++ | uniform | kmeans||
+        landmark: str = "kmeans++"  # kmeans++ | uniform | kmeans|| | rls
         n_restarts: int = 4
         n_iter: int = 25
         fm: bool = True
@@ -203,8 +203,10 @@ class LowRankSplitter(BaseSplitter):
         factor_backend: str = "nystrom"
         cut_rel_tol: float = 0.1
         cut_abs_floor: float = 1e-3
-        power_landmarks: bool = False
+        power_landmarks: Optional[bool] = None
         init: str = "random"  # random | spectral | hybrid
+        linearization: str = "self_excluded"  # self_excluded | full
+        device: Optional[str] = None
         strata: Optional[dict] = None
         must_link_linkage: str = "single"  # single | centroid
         group_break_mode: str = "singletons"  # singletons | bisect
@@ -231,6 +233,7 @@ class LowRankSplitter(BaseSplitter):
             ("on_rank_failure", ["warn", "raise", "return"]),
             ("factor_backend", ["nystrom", "auto"]),
             ("init", ["random", "spectral", "hybrid"]),
+            ("linearization", ["self_excluded", "full"]),
             ("must_link_linkage", ["single", "centroid"]),
             ("group_break_mode", ["singletons", "bisect"]),
             ("hardness_mode", ["point", "group"]),
@@ -365,6 +368,7 @@ class LowRankSplitter(BaseSplitter):
             nbrs=nbrs,
             B=B,
             linkage=p.must_link_linkage,
+            kernel_power=p.kernel_power,
         )
         info = dict(
             group_source="capped_topk", must_link_tau=float(tau), max_group=max_group
@@ -445,13 +449,16 @@ class LowRankSplitter(BaseSplitter):
                 n_restarts=p.n_restarts,
                 n_iter=p.n_iter,
                 balance_slack=tolerance,
-                fm=p.fm and len(ids) <= p.fm_max_n,
+                # When grouped=True, ungrouped labels only warm-start majority voting
+                # into group labels before grouped_split runs its own group FM polish.
+                fm=p.fm and not grouped and len(ids) <= p.fm_max_n,
                 refine_restarts=p.refine_restarts,
                 local=local_term,
                 fold_weights=p.fold_weights,
                 tol=1e-9 if p.local_weight else 1e-6,
                 init=p.init,
                 strata=strata_arr,
+                linearization=p.linearization,
             )
             stage_times["optimization_s"] += time.perf_counter() - t_opt0
             fields = dict(optimization=optimization, fm_moves=optimization["fm_moves"])
@@ -503,12 +510,14 @@ class LowRankSplitter(BaseSplitter):
                         seed=spec.seed,
                     )
                 else:
-                    labels = interpolate_to_random(labels, p.hardness, seed=spec.seed)
+                    labels = interpolate_to_random(
+                        labels, p.hardness, seed=spec.seed, strata=strata_arr
+                    )
             if local_info is not None:
                 coo = local_term.tocoo()
                 lab_arr = np.asarray(labels)
                 local_cross = 0.5 * float(
-                    coo.data[lab_arr[coo.row] != lab_arr[coo.col]].sum()
+                    (coo.data * W[lab_arr[coo.row], lab_arr[coo.col]]).sum()
                 )
                 global_cost = factor_leakage(
                     optimization_B, labels, len(spec.splits), p.fold_weights
@@ -555,6 +564,7 @@ class LowRankSplitter(BaseSplitter):
             cut_rel_tol=p.cut_rel_tol,
             cut_abs_floor=p.cut_abs_floor,
             power_landmarks=p.power_landmarks,
+            device=p.device,
             _partitioner=callback,
             fold_weights=W,
         )
@@ -580,6 +590,7 @@ class LowRankSplitter(BaseSplitter):
             "factorization_s": round(fac_only_s, 6),
             "optimization_s": round(stage_times["optimization_s"], 6),
             "grouping_s": round(stage_times["grouping_s"], 6),
+            "local_graph_s": round(stage_times["local_graph_s"], 6),
             "diagnostic_s": round(diag_s, 6),
         }
         assignment = assign_split_names(ids, labels, spec.splits, spec.names)
