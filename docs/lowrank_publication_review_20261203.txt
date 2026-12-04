@@ -1,0 +1,231 @@
+Critical review: low-rank dataset splitting and accompanying manuscript
+Reviewed 3 December 2026
+
+Verdict
+
+The work has a credible publishable contribution as a focused computational
+methods paper, but I would recommend major revision for the current draft.
+The evidence supports practical optimization of an explicitly defined dense
+similarity objective. It does not yet establish that this produces more
+realistic estimates of deployment performance, or a universally better
+leakage-reducing split. Those are different claims with different evidence
+requirements. My judgment is strongest for a specialist methods/software
+submission; a general machine-learning novelty claim faces a higher bar.
+
+Scope of this review
+
+I inspected the canonical low_rank development package through commit
+73b0eee, the local manuscript and supplement built 1 December (24 and 58 pages),
+the frozen dense, rank, group and native-split tables, the December predictive
+benchmark script and saved observations, and the earlier critical review.
+I checked relevant primary literature. I reran 57 targeted package tests:
+critical-review fixes, MLST numerical correctness, group contracts and kernel
+audit contracts. All passed. I did not rerun the full scientific benchmark
+suite, certify all artifacts, or obtain independent deployment outcomes.
+Existing unrelated workspace changes were preserved. Manuscript sources were
+reviewed but not edited.
+
+What is convincing
+
+The fold-sum identity is exact for BB^T. This is a sound computational core:
+compact factors allow all-pairs cut evaluation without storing all pairs.
+Independent original-kernel evaluation appropriately separates what the
+optimizer minimizes from what the scientific reader should inspect.
+
+The direct dense controls are the strongest experiment. At 32,000 ChEMBL
+fingerprints, matched two-core runs report dense/factor times of 82.68/8.74 s,
+peak RSS of 12.04/1.83 GiB and factor/dense true-cut ratio 1.0004. These are
+three-seed means with shared initialization and search limits. The result
+supports a useful accuracy/cost trade-off; neither heuristic is an optimum.
+
+The million-scale native studies add credible engineering evidence. Their
+clock boundaries, assignment-only exact-count setting, role definitions and
+memory costs are disclosed. They should remain separate from comparisons
+against native benchmark construction, whose runtime and scientific task
+are different.
+
+The matched-group controls are scientifically valuable. The manuscript openly
+reports that matching DataSAIL groups removes the average global advantage
+seen with count matching alone. The CCPart intervention likewise distinguishes
+improving within the same feasible set from relaxing the constraints.
+
+The revised draft is unusually candid about heuristic gaps, large powered-
+kernel errors, label shift and the limits of synthetic deployment evidence.
+Those admissions strengthen a focused paper; they do not replace validation.
+
+Major scientific issues
+
+1. Novelty needs a more discriminating statement.
+
+Nyström compression, kernel clustering, cut identities, local search and
+group contraction are established ingredients. Wang, Gittens and Mahoney
+(2019) already establish scalable Nyström kernel k-means, including millions
+of observations. DataSAIL already formulates similarity-aware splitting with
+balance and stratification. The contribution therefore needs to identify the
+specific capacity/group-constrained objective, practical solver and independent
+accuracy audit, and demonstrate their value beyond established combinations.
+
+Equal-size kernel k-means and the current cut have an explicit relationship;
+unequal capacities change it. State that relationship prominently and compare
+against a practical constrained kernel-clustering or spectral alternative under
+matched resource and count budgets. Existing generic graph controls help, but
+are not a complete novelty argument. Spectral Split is also relevant prior work.
+Do not import ordinary kernel k-means approximation guarantees into this
+unequal-size heuristic.
+
+2. Similarity reduction is not validated deployment improvement.
+
+Global overlap and nearest-training exposure are operational proxies in a
+chosen representation. They do not detect all forms of data leakage. Harder
+held-out scores can arise from arbitrary covariate shift, target shift or
+unrepresentative test composition. The synthetic independent-cohort study
+shows a mechanism under its generator; its ridge reference receives privileged
+stable features. Native partitions and ODAC25 establish structural protocols,
+not predictive realism.
+
+For a focused optimization paper, retain the current limited interpretation.
+For a broader evaluation-method claim, lock settings and test whether split-
+based error estimates or model rankings predict outcomes on a real dated or
+independently defined cohort. Compare estimation bias and ranking agreement,
+not merely which splitter lowers test performance. A small convincing real
+transfer experiment is more valuable than another large similarity-only grid.
+
+3. Global and local objectives remain materially different.
+
+In the threshold-0.4 CCPart controls, preserving counts alone changes global
+score from 0.835 to 0.622 while nearest-training similarity worsens from 0.292
+to 0.364. Preserving both groups and counts gives 0.784 and 0.291. This is a
+central result, not a minor caveat. Present the method as allowing a measured
+trade-off rather than providing a generic anti-leakage guarantee.
+
+Unequal-size unweighted cuts also favor large dense folds. The 80/10/10
+quadratic size asymmetry motivates explicit target/group checks and a
+comparison with a normalized or fold-weighted objective. The n_c^2 scaling is
+an explanation of possible bias, not a theorem that rare entities must always
+be assigned to evaluation folds.
+
+4. Powered-kernel compression is a real limitation.
+
+The frozen fidelity suite reports maximum rank-256 cut-relative errors of
+2.71% for ordinary Tanimoto and 64.47% for the cubed kernel. The later
+four-sampler experiment still reaches roughly 65% on Tox21. Different suites
+have different maxima, so label their populations explicitly.
+
+This does not invalidate ordinary-kernel splitting. It weakens any claim of
+accurately optimizing the intended powered objective at fixed rank. Keep the
+combined setting secondary unless its benefit is robust to rank and objective
+fidelity. Similar outcomes across four samplers do not by themselves prove
+that spectral rank inflation is the governing cause. Tensor features explain
+a possible rank expansion; they do not imply a universal eigenspectrum-
+flattening result. Qualify the causal language or add measured spectra.
+
+5. The new predictive study needs more rigorous reporting.
+
+The study has useful five-seed real-data observations, but Table 5 averages
+raw RMSE across FreeSolv, ESOL and Lipophilicity, which have different targets
+and scales. That pooled number has no clear scientific unit. Report per-task
+RMSE and paired method contrasts, or explicitly justified dimensionless
+normalization. Its SD is variation across only three dataset means, not a
+confidence interval for the method or variation across all fits.
+
+The script sets model seed equal to split seed. Those observations do not
+separate partition variation from training randomness. Report the combined
+source honestly, or cross several model seeds within each split if an
+uncertainty claim depends on that distinction. Fixed RF/XGBoost settings are
+acceptable as a sensitivity study; do not imply a tuned model-selection study.
+The validation fold is not used by this predictive script.
+
+The script's scaffold packing can have different realized fold sizes; random
+and low-rank rounding can also differ. Save and report counts and, when
+attributing model differences to geometry, use count-matched controls.
+Compare stratified random against stratified low rank and report class-specific
+metrics and target distributions. A balanced mean or class prevalence does
+not remove arbitrary conditional shift.
+
+Tox21 uses NR-AR alone and 7,258 finite-label records in this predictive study;
+the structural study has 7,823 entities. Name the target, missing-label rule
+and retained population. Do not present this as full multitask Tox21 evaluation.
+
+The new run script writes scalar summaries but does not itself save split
+assignments, input identities, fitted models or a producer manifest. Give this
+extension the same provenance contract as the frozen studies.
+
+Manuscript assessment
+
+The conceptual sequence is good: objective, compression accuracy, constrained
+optimization, scale and task dependence. The abstract and discussion are
+substantially more defensible than a blanket claim of preventing leakage.
+The title fits the actual computational contribution.
+
+The manuscript is not currently submission-ready for these specific reasons:
+
+* Table 5 on page 13 extends past the right page edge. The current LaTeX log
+  records an overfull box of 106.827 pt, and the rendered PDF clips the rightmost
+  column. Split regression/classification tables, shorten labels and use
+  per-dataset presentation rather than shrinking everything to unreadable text.
+
+* The Table 5 caption promises per-dataset predictive results in the supplement.
+  I could not locate that table in the active supplementary source or compiled
+  supplement. The saved JSON is not a substitute for the promised reader-facing
+  results. Add those tables and point to their exact section.
+
+* The claim of consistent difficulty ordering across splitters overstates the
+  observations. For example, on BACE plain/combined RF AUC is 0.744/0.672, but
+  XGBoost gives 0.675/0.685, reversing that ordering. On Tox21-NR-AR, stratified
+  low rank gives RF AUC 0.910 against random's 0.809. Describe shared trends
+  and exceptions per dataset rather than a universal ranking.
+
+* New predictive results are introduced in Results without a complete dedicated
+  Methods account of task filtering, model settings, scaffold counts and
+  uncertainty. The frozen source statement also needs to distinguish this
+  extension explicitly. Add a compact study/version inventory with exact
+  producer commits and public artifact locations. The November readiness JSON
+  is not an up-to-date assessment of the December draft.
+
+* Twenty-four main pages plus fifty-eight supplementary pages dilute the
+  central contribution. Prioritize the objective, direct dense controls,
+  matched-group comparisons and one scaling result. Keep synthetic task
+  dependence as an explanatory control. Move ODAC25 detail, historical-release
+  grids and release history into clearly indexed supporting material.
+  The main text should read as one current scientific argument rather than
+  a sequence of accumulated software revisions.
+
+* Shorten the abstract's inventory of experiments. Lead with the specific
+  contribution, one matched quality/cost result, and the main scope limit.
+  State the novelty boundary with prior Nyström clustering earlier.
+
+* Complete author, funding and competing-interest statements. These placeholders
+  are separate from the scientific issues and must not be invented.
+
+The highest-value revision program
+
+First repair the reporting and evidence links using existing observations:
+fix Table 5, expose per-dataset results, name NR-AR, report realized counts,
+remove pooled raw-RMSE interpretation and reconcile producer versions.
+Second strengthen the novelty comparison with a small matched constrained-
+clustering/spectral baseline and objective sensitivity control. Third, if the
+paper is to claim better real evaluation, conduct one locked real independent-
+cohort study. No new fleet computation is required to fix the first set.
+
+A website helps adoption and reproducibility, but does not repair missing
+scientific validation. The companion added during this review consequently
+uses frozen observations, labels the draft status, distinguishes the lab from
+reproduction protocols, and exposes rather than hides negative controls.
+
+Primary literature checked
+
+DataSAIL (2025): https://www.nature.com/articles/s41467-025-58606-8
+Wang et al. (2019): https://www.jmlr.org/papers/v20/17-517.html
+Klarner et al. (ICML 2023): https://arxiv.org/abs/2307.15073
+Hestia/CCPart documentation: https://ibm.github.io/Hestia-GOOD/dataset_generator/
+
+Local evidence inspected
+
+publication/overleaf/manuscript.tex and results_systematic.tex
+publication/overleaf/theory.tex
+publication/overleaf/controls_dense_table.tex and controls_scaling_table.tex
+publication/overleaf/controls_cut_error_table.tex and controls_rank_table.tex
+publication/overleaf/controls_ccpart_table.tex and systematic_group_table.tex
+publication/overleaf/post_review_predictive_table.tex and post_review_rls_table.tex
+publication/review_20261201/run_benchmarks.py and post_review_validation.json
+low_rank/CRITICAL_REVIEW.md and low_rank/lowrank/datasets/sources.py

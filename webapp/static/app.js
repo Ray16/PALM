@@ -56,11 +56,11 @@ const TECH = {
   C2:         {name: 'Cluster · both', family: 'DataSAIL', desc: 'Similarity clusters on both axes — strictest, slowest; drops cross-split pairs.'},
   scaffold:   {name: 'Scaffold', family: 'Chemistry', desc: 'Bemis–Murcko scaffold groups, greedily packed (molecules only).'},
   hypergraph: {name: 'Hypergraph', family: 'PALM', desc: 'k-NN similarity hyperedges partitioned with Mt-KaHyPar (KM1 cut). 2D: per-axis k-NN hyperedges.', isNew: true},
-  lowrank:    {name: 'Low-rank', family: 'Low-rank', desc: 'Nyström low-rank similarity; balanced Lloyd + FM refinement. Linear memory — scales to millions.', isNew: true},
+  lowrank:    {name: 'Low-rank', family: 'Low-rank', desc: 'Optimize a compact approximation to dense similarity with fold-size constraints. Global overlap and close-neighbor exposure can differ.', isNew: true},
 };
-const TECH_1D = [['Baseline', ['R']], ['Leakage-minimizing', ['lowrank', 'hypergraph']],
+const TECH_1D = [['Baseline', ['R']], ['Similarity-aware', ['lowrank', 'hypergraph']],
                  ['DataSAIL', ['I1e', 'C1e']], ['Chemistry', ['scaffold']]];
-const TECH_2D = [['Baseline', ['R']], ['Leakage-minimizing', ['lowrank', 'hypergraph']],
+const TECH_2D = [['Baseline', ['R']], ['Similarity-aware', ['lowrank', 'hypergraph']],
                  ['DataSAIL', ['I1e', 'I1f', 'I2', 'C1e', 'C1f', 'C2']]];
 const TECH_DEFAULTS = {'1d': ['R', 'C1e', 'hypergraph', 'lowrank'], '2d': ['R', 'I1e', 'hypergraph', 'lowrank']};
 
@@ -1082,12 +1082,12 @@ function renderRecommendation(cmp, valid, axes) {
   const rec = cmp.recommendation;
   show('rec', !!rec);
   if (!rec) return;
-  $('rec-title').textContent = `Recommended: ${techName(rec)}`;
+  $('rec-title').textContent = `Suggested by these metrics: ${techName(rec)}`;
   const box = $('rec');
   box.classList.remove('warn');
   box.querySelector('.rec-icon').innerHTML = REC_ICON.ok;
   if (axes.length < 2) {
-    $('rec-sub').textContent = 'Pareto-optimal and the best similarity separation between train and test among the valid splits.';
+    $('rec-sub').textContent = 'Selected from the measured trade-offs among valid splits. Check target composition and whether this boundary matches your intended use.';
     return;
   }
   // 2D: a split can be cold on one axis and fully shared on the other — say so.
@@ -1100,10 +1100,10 @@ function renderRecommendation(cmp, valid, axes) {
     box.classList.add('warn');
     box.querySelector('.rec-icon').innerHTML = REC_ICON.warn;
     const parts = shared.map(ax => `${Math.round(r[`overlap_frac_${ax}`] * 100)}% of ${name(ax)}s appear in more than one split`);
-    $('rec-sub').textContent = `Pareto-optimal with the best overall NN separation, but ${parts.join(' and ')} — ` +
+    $('rec-sub').textContent = `Selected by the comparison metrics, but ${parts.join(' and ')} — ` +
       `it is not a cold split on ${shared.map(name).join(' or ')}. ` + (goals ? `By goal: ${goals}.` : '');
   } else {
-    $('rec-sub').textContent = 'Pareto-optimal and the best similarity separation between train and test among the valid splits.' +
+    $('rec-sub').textContent = 'Selected from the measured trade-offs among valid splits. Check target composition and whether this boundary matches your intended use.' +
       (goals ? ` By goal: ${goals}.` : '');
   }
 }
@@ -1153,10 +1153,10 @@ function renderComparison(cmp, axes, timings) {
   $('metric-note').innerHTML =
     '<b>Size deviation</b>: largest gap between a split’s share of rows and its target (lower is better). ' +
     (showOverlap ? '<b>Overlap</b>: share of entities that appear in more than one split (lower is better). ' : '') +
-    '<b>NN separation</b>: mean distance from each held-out entity to its nearest training entity (higher means less leakage)' +
+    '<b>NN separation</b>: mean distance from each held-out entity to its nearest training entity (higher means greater separation in the selected representation)' +
     (anyRel ? '; <b>× random</b> = relative to a random split of the same rows (1× = random)' : '') +
     (anyRaw ? `; <b>distance</b> = raw value, comparable only within a column${showOverlap ? ' (a random row split shares every entity, so there is no random baseline)' : ''}` : '') +
-    '. <b>Shift</b>: normalized feature-distribution shift between splits (reported, not ranked).' +
+    '. <b>Shift</b>: normalized feature-distribution shift between splits (reported, not ranked). These measurements do not establish prospective model performance.' +
     (hasTime ? ' <b>Time</b>: splitting wall-clock time on this server.' : '');
   const failed = cmp.failed || {};
   $('failed-list').innerHTML = Object.entries(failed).map(([t, reasons]) =>

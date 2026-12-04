@@ -1,0 +1,10 @@
+dataset,n,dense_seconds,factor_seconds,dense_seconds_sd,factor_seconds_sd,dense_peak_rss_gib,factor_peak_rss_gib,factor_true_cut_over_dense_true_cut,dense_global_score,factor_global_score,seeds,cpu_cores,rank,size_tolerance,source
+ChEMBL,4000,1.38,1.08,0.21,0.03,0.92,0.82,1.0003,,,3,2,256,0.01,controls_scaling_table.tex
+ChEMBL,16000,23.79,4.52,3.01,0.08,3.93,1.36,1.0004,,,3,2,256,0.01,controls_scaling_table.tex
+ChEMBL,32000,82.68,8.74,1.93,0.08,12.04,1.83,1.0004,,,3,2,256,0.01,controls_scaling_table.tex
+FreeSolv,642,0.03,0.18,,,,,,0.420,0.420,3,2,256,0.01,controls_dense_table.tex
+ESOL,1128,0.08,0.20,,,,,,0.527,0.527,3,2,256,0.01,controls_dense_table.tex
+BACE,1513,0.12,0.25,,,,,,0.752,0.752,3,2,256,0.01,controls_dense_table.tex
+BBBP,2039,0.28,0.30,,,,,,0.694,0.695,3,2,256,0.01,controls_dense_table.tex
+Lipophilicity,4200,1.59,0.65,,,,,,0.795,0.795,3,2,256,0.01,controls_dense_table.tex
+Tox21,7823,6.72,1.14,,,,,,0.567,0.565,3,2,256,0.01,controls_dense_table.tex

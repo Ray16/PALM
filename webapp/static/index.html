@@ -23,6 +23,7 @@
       </div>
     </div>
     <div class="appbar-spacer"></div>
+    <a class="method-link" href="/static/method.html">Method &amp; evidence</a>
     <nav class="stepper" aria-label="Progress">
       <button class="step active" data-step="1"><span class="dot">1</span>Data</button>
       <span class="step-sep"></span>
@@ -51,6 +52,13 @@
     <p>Upload molecules, proteins, materials, nucleic acids or interaction data, or start from a curated demo.
        Compare how each method controls similarity across train, validation and test.</p>
   </div>
+
+  <aside class="research-banner" aria-label="Low-rank method companion">
+    <div><span class="research-label">Low-rank dataset splitting</span>
+      <h2>A split defines what your model must generalize to.</h2>
+      <p>Explore the method, controlled benchmarks and global–local similarity trade-offs, then compare methods on your data.</p></div>
+    <a href="/static/method.html">Explore the research</a>
+  </aside>
 
   <div id="upload-error" class="alert alert-error hidden"></div>
 
@@ -106,7 +114,7 @@
   <div class="page-head">
     <h1>Configure the split</h1>
     <p>Choose what to split on, how to featurize it, and which methods to compare. The data map on the right shows
-       the embedding the splitters see.</p>
+       a two-dimensional projection of the selected features. Distances in this map do not certify separation in the original feature space.</p>
   </div>
 
   <div class="cols cols-config">

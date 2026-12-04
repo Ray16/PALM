@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Constrained low-rank similarity optimization for dataset splitting. Explore controlled benchmarks, understand global and local overlap, and try the splitting lab.">
+  <title>Low-rank dataset splitting · Method & evidence</title>
+  <link rel="stylesheet" href="/static/method.css">
+  <script src="/static/method.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <a class="wordmark" href="/static/method.html"><span class="mark" aria-hidden="true">∑</span> Low-rank <span class="wordmark-light">/ dataset splitting</span></a>
+  <nav aria-label="Main navigation"><a href="#method">Method</a><a href="#evidence">Evidence</a><a href="#use">Use it</a><a class="nav-lab" href="/">Open splitting lab</a></nav>
+</header>
+<main id="main">
+  <section class="hero" aria-labelledby="hero-title">
+    <div>
+      <p class="eyebrow">Research companion · Manuscript draft</p>
+      <h1 id="hero-title">Dense similarity.<br><span>Practical data splits.</span></h1>
+      <p class="hero-copy">Build train, validation and test folds by optimizing similarity across their boundaries, with explicit size and group constraints.</p>
+      <p class="hero-detail">Compact kernel factors make a dense objective affordable. Independent measurements show what the resulting split actually separates.</p>
+      <div class="actions"><a class="button primary" href="/">Try a dataset</a><a class="button secondary" href="https://github.com/Ray16/PALM/tree/a171cfd0a3cc42feefa10b05a41c6eff1f80c5ff/publications/lowrank_2026">Read the manuscript & evidence</a></div>
+      <p class="subtle">Python package · CPU and GPU implementations · All retained rows assigned</p>
+    </div>
+    <div class="hero-visual" role="img" aria-label="A dense similarity matrix is approximated by compact factors. Summing factor rows within each fold evaluates cross-fold similarity without storing all pairs.">
+      <div class="diagram-caption">An all-pairs objective, stored compactly</div>
+      <div class="factor-diagram"><div><div class="matrix" id="kernel-art" aria-hidden="true"></div><span>Similarity kernel S</span></div><b aria-hidden="true">≈</b><div><div class="factor" id="factor-art" aria-hidden="true"></div><span>Factor B</span></div><b aria-hidden="true">×</b><div><div class="factor transpose" id="transpose-art" aria-hidden="true"></div><span>Bᵀ</span></div></div>
+      <div class="fold-sums"><div><i class="fold train"></i><b>Train</b><span>sum of factor rows</span></div><div><i class="fold val"></i><b>Validation</b><span>sum of factor rows</span></div><div><i class="fold test"></i><b>Test</b><span>sum of factor rows</span></div></div>
+      <p>Optimize the relationships between fold sums.</p><small>Conceptual illustration; colors do not represent observed data.</small>
+    </div>
+  </section>
+
+  <section class="principle" aria-label="Scientific scope"><b>A split defines a transfer task.</b><p>Less similarity across folds does not by itself prove a more realistic test. Choose the boundary for your application, then inspect global overlap, close-neighbor exposure and target composition together.</p></section>
+
+  <section id="method" class="section">
+    <div class="section-intro"><p class="eyebrow">The method</p><h2>Keep the dense objective.<br>Compress its representation.</h2><p>Instead of storing an n × n matrix, approximate a positive semidefinite similarity kernel with n × r factors, where r is the landmark budget.</p></div>
+    <div class="method-grid">
+      <article><span class="small-label">Represent</span><h3>Approximate the kernel</h3><p>Nyström landmarks produce a compact factor B. Rank controls the accuracy–cost trade-off; the original kernel remains the reference for evaluation.</p></article>
+      <article><span class="small-label">Constrain</span><h3>Declare the fold policy</h3><p>Set target counts, a size tolerance and any indivisible groups. Strict groups are preserved or reported infeasible or unresolved. Count-first repair may dissolve groups.</p></article>
+      <article><span class="small-label">Optimize & audit</span><h3>Search, then measure</h3><p>Balanced assignment and local refinement search feasible partitions. Audit the returned split independently. The search is heuristic and supplies no global optimum certificate.</p></article>
+    </div>
+    <div class="equation"><div><span class="small-label">The computational core</span><p>Cut(BBᵀ, z) = ½ ( ‖∑<sub>c</sub> p<sub>c</sub>‖² − ∑<sub>c</sub> ‖p<sub>c</sub>‖² )</p></div><span>p<sub>c</sub> is the sum of factor rows in fold c.<br>This identity is exact for the approximate kernel.</span></div>
+  </section>
+
+  <section id="evidence" class="section evidence-section">
+    <div class="section-intro"><p class="eyebrow">Measured evidence</p><h2>Inspect the trade-offs.</h2><p>These are saved manuscript observations, not a live benchmark of this server. Controls share starting assignments, search limits and a 1% size corridor.</p></div>
+    <div class="benchmark-layout">
+      <div class="benchmark-controls"><label for="benchmark">Controlled dense vs. factor comparison</label><select id="benchmark"><option value="chembl4000">ChEMBL · 4,000 entities</option><option value="chembl16000">ChEMBL · 16,000 entities</option><option value="chembl32000" selected>ChEMBL · 32,000 entities</option><option value="freesolv">FreeSolv · 642 entities</option><option value="esol">ESOL · 1,128 entities</option><option value="bace">BACE · 1,513 entities</option><option value="bbbp">BBBP · 2,039 entities</option><option value="lipophilicity">Lipophilicity · 4,200 entities</option><option value="tox21">Tox21 · 7,823 entities</option></select><p>Rank 256 · two CPU cores · three seeds</p><p>Times include representation construction and optimization. Loading, warm-up and independent scoring are excluded. Both solutions are heuristic.</p><a href="/static/method-evidence.csv" download>Download benchmark values (CSV)</a></div>
+      <div class="benchmark-results" aria-live="polite" aria-atomic="true"><h3 id="benchmark-title">ChEMBL · 32,000 entities</h3><div class="legend"><span><i class="swatch dense"></i>Dense kernel</span><span><i class="swatch compact"></i>Low-rank factor</span></div><div id="timing-bars"></div><div class="benchmark-facts" id="benchmark-facts"></div><p class="subtle" id="benchmark-note"></p></div>
+    </div>
+    <p class="source">Source: frozen v0.2.0.dev3 controls, <a href="https://github.com/Ray16/PALM/tree/a171cfd0a3cc42feefa10b05a41c6eff1f80c5ff/publications/lowrank_2026/revision_20261103_controls">revision_20261103_controls</a>. Values are rounded as in the manuscript tables. Speed ratios use these rounded means.</p>
+    <div class="scale-note"><b>Beyond the dense controls</b><p>A separate 16-core study partitions 3,746,581 PCQM4Mv2 records in <strong>304 s</strong> with <strong>55.4 GiB</strong> peak RSS (three-seed mean, exact counts, assignment only). This establishes scale under that protocol; it is not a matched speed comparison with native partition construction.</p><a href="https://github.com/Ray16/PALM/tree/a171cfd0a3cc42feefa10b05a41c6eff1f80c5ff/publications/lowrank_2026/revision_20261104_native_splits">Native-split protocol & artifacts</a></div>
+  </section>
+
+  <section class="section local-section" aria-labelledby="local-title">
+    <div class="section-intro"><p class="eyebrow">Global and local separation</p><h2 id="local-title">A smaller sum can hide<br>a closer neighbor.</h2><p>Many weak similarities can dominate a global sum. Close analogues matter separately. This CCPart control shows how changing the allowed groups changes both measurements.</p></div>
+    <div class="tradeoff"><div class="policy-picker" role="group" aria-label="Choose partition constraints"><button type="button" data-policy="native" aria-pressed="true">CCPart</button><button type="button" data-policy="counts" aria-pressed="false">Low rank · same counts</button><button type="button" data-policy="groups" aria-pressed="false">Low rank · same groups & counts</button></div><div class="tradeoff-metrics" aria-live="polite" aria-atomic="true"><div><span>Global overlap / random</span><strong id="global-value">0.835</strong><small>Lower means less aggregate overlap.</small></div><div><span>Nearest-training similarity</span><strong id="nearest-value">0.292</strong><small>Lower means less close-neighbor exposure.</small></div></div><p id="policy-note">Native connected components at Tanimoto threshold 0.4.</p></div>
+    <p class="source">Six dataset means, each averaged over input-order repetitions; threshold 0.4. Same retained entities. Count matching alone allows components to break. Source: the frozen CCPart control linked above. These are original Tanimoto scores; the lab's distance-based diagnostics have different definitions.</p>
+  </section>
+
+  <section id="use" class="section">
+    <div class="section-intro"><p class="eyebrow">Choose a useful boundary</p><h2>Start with the evaluation question.</h2></div>
+    <div class="guidance-grid"><article><h3>New members of known series?</h3><p>Random splits can reflect interpolation. Use a random reference to understand how much the structural split changes the task.</p></article><article><h3>New series or scientific groups?</h3><p>Declare the identities that must stay together. Similarity-built capped groups do not guarantee that every pair above a threshold stays in one fold.</p></article><article><h3>Future project performance?</h3><p>Use real dates or an independent cohort when available. A harder similarity split alone does not validate prospective performance.</p></article></div>
+    <details><summary>What should I check before using the result?</summary><p>Check retained rows, realized fold counts, group breaks, label proportions or target distributions, and both aggregate and nearest-neighbor overlap. Inspect the original representation: a t-SNE map is a display, not a certificate of separation. If using model outcomes to choose a split, reserve a separate final evaluation.</p></details>
+    <details><summary>What does “low-rank” guarantee?</summary><p>Fold sums evaluate the factor-space cut exactly. They do not certify the original-kernel cut or the best feasible partition. Factor storage is O(nr); input arrays, optimization and diagnostics add memory and time. Exact neighbors and some scoring paths still require quadratic work.</p></details>
+    <details><summary>Should I use a cubed kernel to emphasize close analogues?</summary><p>It changes the objective, and it can be much harder to compress. The frozen rank-256 fidelity study observed up to 64.47% cut-relative error for the cubed kernel, compared with 2.71% for ordinary Tanimoto across its tested partitions. Those finite observations are not uniform error bounds. Audit powered kernels separately, and measure close-neighbor exposure directly.</p></details>
+    <details><summary>Does the lab reproduce the paper's benchmarks?</summary><p>The lab compares methods on your selected features and configuration. Its interactive settings, installed software and distance-based diagnostics can differ from the frozen manuscript protocols. Use the pinned source, environment records and saved assignments for scientific reproduction. Uploads are processed by the app server; this is not a browser-only tool.</p></details>
+  </section>
+
+  <section id="reproduce" class="section reproduce"><div><p class="eyebrow">Open, inspect, reproduce</p><h2>Follow the evidence<br>back to its source.</h2><p>Scalable Dataset Splitting through Constrained Low-Rank Similarity Optimization</p><p class="subtle">Research draft. Publication status and final author declarations remain pending.</p></div><div class="resource-list"><a href="https://github.com/Ray16/PALM/tree/a171cfd0a3cc42feefa10b05a41c6eff1f80c5ff/publications/lowrank_2026"><b>Manuscript & supplement</b><span>Frozen draft, protocols, manifests and assignments</span></a><a href="https://github.com/Ray16/PALM/tree/a171cfd0a3cc42feefa10b05a41c6eff1f80c5ff/publications/lowrank_2026/package"><b>Manuscript producer</b><span>Frozen v0.2.0.dev3 package; numerical source f7e0866</span></a><a href="https://github.com/Ray16/PALM/tree/main/low_rank"><b>Current software</b><span>Development package, API and tests</span></a><a href="/"><b>Interactive splitting lab</b><span>Upload data or compare methods on a public demo</span></a></div></section>
+</main>
+<footer><span>Low-rank dataset splitting · PALM research tools</span><a href="#main">Back to top</a><a href="https://github.com/Ray16/PALM/issues">Report an issue</a></footer>
+</body>
+</html>

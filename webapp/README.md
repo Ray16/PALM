@@ -4,6 +4,14 @@ Upload a dataset (drag-and-drop) or pick a bundled demo, see how its entities ar
 distributed in embedding space, split it with several methods side by side, and
 download the splits.
 
+The research companion at `/static/method.html` explains the low-rank objective,
+offers an interactive view of frozen dense-kernel controls, and compares global
+and nearest-neighbor overlap under matched constraints. Its downloadable CSV
+contains rounded manuscript observations, with links to the pinned evidence.
+These are not live server benchmarks. The lab and frozen manuscript protocols
+have distinct software and diagnostic definitions. The companion uses local
+assets and requires no external fonts or JavaScript services.
+
 ## Setup
 
 The app is the `PALM.webapp` package, so the repository folder must be named `PALM`

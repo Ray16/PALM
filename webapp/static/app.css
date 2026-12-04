@@ -542,3 +542,31 @@ table.cmp tbody tr { animation: rise .45s var(--ease-out) both; animation-delay:
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Research companion entry, shared with the existing data workflow. */
+.method-link { color: var(--accent-ink); font-size: .875rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.method-link:focus-visible, .research-banner a:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+.research-banner { display: flex; justify-content: space-between; align-items: center; gap: 2rem; padding: 1.5rem 1.75rem; margin: 0 0 1.75rem; border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius); background: var(--accent-wash); }
+.research-label { color: var(--accent-ink); font-size: .875rem; font-weight: 650; }
+.research-banner h2 { font-size: 1.25rem; line-height: 1.4; letter-spacing: -.025em; margin: .4rem 0; }
+.research-banner p { font-size: .9375rem; color: var(--ink-2); margin: .5rem 0 0; max-width: 700px; line-height: 1.6; }
+.research-banner a { flex-shrink: 0; color: var(--accent-ink); font-size: .875rem; font-weight: 650; text-underline-offset: 4px; }
+@media (max-width: 960px) { .method-link { display: none; } }
+@media (max-width: 650px) { .research-banner { flex-direction: column; align-items: flex-start; gap: 1rem; padding: 1.25rem; } }
+
+/* Keep workflow navigation usable on narrow screens. */
+@media (max-width: 960px) {
+  .appbar-inner { flex-wrap: wrap; gap: .65rem; }
+  .appbar-spacer { display: none; }
+  .brand { flex: 1; min-width: 0; }
+  .brand-sub { white-space: normal; }
+  .stepper { order: 5; flex-basis: 100%; justify-content: center; }
+  .sticky { position: static; }
+}
+@media (max-width: 650px) {
+  .appbar-inner { padding: .7rem 1rem; }
+  .brand-sub { display: none; }
+  .stepper { gap: .1rem; }
+  .step { padding: .3rem .4rem; font-size: .8rem; }
+  .step-sep { width: 8px; }
+}
