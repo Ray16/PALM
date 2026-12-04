@@ -1,0 +1,701 @@
+{
+  "fidelity": [
+    {
+      "power": 1,
+      "denominator": "total_mass",
+      "ranks": [
+        32,
+        64,
+        128,
+        256,
+        512
+      ],
+      "percent": [
+        5.993527041529933,
+        3.228697072541616,
+        1.6525812530920954,
+        0.6998631061880001,
+        0.27158912425131354
+      ]
+    },
+    {
+      "power": 1,
+      "denominator": "true_cut",
+      "ranks": [
+        32,
+        64,
+        128,
+        256,
+        512
+      ],
+      "percent": [
+        23.16101517705991,
+        12.476777260051644,
+        6.386132776072426,
+        2.7103410758120745,
+        1.0517759154522859
+      ]
+    },
+    {
+      "power": 3,
+      "denominator": "total_mass",
+      "ranks": [
+        32,
+        64,
+        128,
+        256,
+        512
+      ],
+      "percent": [
+        22.592412323677756,
+        20.299355517779276,
+        16.89096833349446,
+        13.67007875988017,
+        9.358238431869005
+      ]
+    },
+    {
+      "power": 3,
+      "denominator": "true_cut",
+      "ranks": [
+        32,
+        64,
+        128,
+        256,
+        512
+      ],
+      "percent": [
+        94.20437745284177,
+        88.91992539529835,
+        78.70342541683702,
+        64.47475300111346,
+        44.136420969692225
+      ]
+    }
+  ],
+  "quality": [
+    {
+      "dataset": "moleculenet_freesolv",
+      "method": "plain",
+      "degree": null,
+      "metric": "global_relative",
+      "mean": 0.4199742094250752,
+      "sd": 0.0003271349587482786
+    },
+    {
+      "dataset": "moleculenet_freesolv",
+      "method": "combined",
+      "degree": null,
+      "metric": "global_relative",
+      "mean": 0.5024233653079415,
+      "sd": 0.002651946317022295
+    },
+    {
+      "dataset": "moleculenet_freesolv",
+      "method": "repaired_graph",
+      "degree": 16,
+      "metric": "global_relative",
+      "mean": 0.564118534072474,
+      "sd": 0.00208946940931446
+    },
+    {
+      "dataset": "moleculenet_freesolv",
+      "method": "repaired_graph",
+      "degree": 32,
+      "metric": "global_relative",
+      "mean": 0.5458458147118895,
+      "sd": 0.004644975032892306
+    },
+    {
+      "dataset": "moleculenet_freesolv",
+      "method": "repaired_graph",
+      "degree": 128,
+      "metric": "global_relative",
+      "mean": 0.436829330957545,
+      "sd": 0.002546869077818657
+    },
+    {
+      "dataset": "moleculenet_esol",
+      "method": "plain",
+      "degree": null,
+      "metric": "global_relative",
+      "mean": 0.5265193293190146,
+      "sd": 0.00027780526177303803
+    },
+    {
+      "dataset": "moleculenet_esol",
+      "method": "combined",
+      "degree": null,
+      "metric": "global_relative",
+      "mean": 0.6392671015138549,
+      "sd": 0.0069784816881977565
+    },
+    {
+      "dataset": "moleculenet_esol",
+      "method": "repaired_graph",
+      "degree": 16,
+      "metric": "global_relative",
+      "mean": 0.7191791350749313,
+      "sd": 0.02997513430389792
+    },
+    {
+      "dataset": "moleculenet_esol",
+      "method": "repaired_graph",
+      "degree": 32,
+      "metric": "global_relative",
+      "mean": 0.6811523212339275,
+      "sd": 0.014762911417084865
+    },
+    {
+      "dataset": "moleculenet_esol",
+      "method": "repaired_graph",
+      "degree": 128,
+      "metric": "global_relative",
+      "mean": 0.5670879055988105,
+      "sd": 0.0009724103049018532
+    },
+    {
+      "dataset": "moleculenet_bace",
+      "method": "plain",
+      "degree": null,
+      "metric": "global_relative",
+      "mean": 0.7500281816635813,
+      "sd": 0.0003458281797423869
+    },
+    {
+      "dataset": "moleculenet_bace",
+      "method": "combined",
+      "degree": null,
+      "metric": "global_relative",
+      "mean": 0.7822619429507206,
+      "sd": 0.0010812503420709807
+    },
+    {
+      "dataset": "moleculenet_bace",
+      "method": "repaired_graph",
+      "degree": 16,
+      "metric": "global_relative",
+      "mean": 0.9124722558727294,
+      "sd": 0.054727321109269804
+    },
+    {
+      "dataset": "moleculenet_bace",
+      "method": "repaired_graph",
+      "degree": 32,
+      "metric": "global_relative",
+      "mean": 0.9245707738269896,
+      "sd": 0.023470668656554318
+    },
+    {
+      "dataset": "moleculenet_bace",
+      "method": "repaired_graph",
+      "degree": 128,
+      "metric": "global_relative",
+      "mean": 0.8965303344251545,
+      "sd": 0.0005559653463950024
+    },
+    {
+      "dataset": "moleculenet_bbbp",
+      "method": "plain",
+      "degree": null,
+      "metric": "global_relative",
+      "mean": 0.6928021224069406,
+      "sd": 3.628368307406577e-05
+    },
+    {
+      "dataset": "moleculenet_bbbp",
+      "method": "combined",
+      "degree": null,
+      "metric": "global_relative",
+      "mean": 0.7439779624887857,
+      "sd": 0.004411056338241334
+    },
+    {
+      "dataset": "moleculenet_bbbp",
+      "method": "repaired_graph",
+      "degree": 16,
+      "metric": "global_relative",
+      "mean": 0.8927796535156896,
+      "sd": 0.01073116286483525
+    },
+    {
+      "dataset": "moleculenet_bbbp",
+      "method": "repaired_graph",
+      "degree": 32,
+      "metric": "global_relative",
+      "mean": 0.8867415478279913,
+      "sd": 0.009189167847884917
+    },
+    {
+      "dataset": "moleculenet_bbbp",
+      "method": "repaired_graph",
+      "degree": 128,
+      "metric": "global_relative",
+      "mean": 0.8208762467256167,
+      "sd": 0.07928954555517018
+    },
+    {
+      "dataset": "moleculenet_lipophilicity",
+      "method": "plain",
+      "degree": null,
+      "metric": "global_relative",
+      "mean": 0.7942721829828021,
+      "sd": 0.0001246083119033346
+    },
+    {
+      "dataset": "moleculenet_lipophilicity",
+      "method": "combined",
+      "degree": null,
+      "metric": "global_relative",
+      "mean": 0.8639061970375282,
+      "sd": 0.008637542790139091
+    },
+    {
+      "dataset": "moleculenet_lipophilicity",
+      "method": "repaired_graph",
+      "degree": 16,
+      "metric": "global_relative",
+      "mean": 0.9472753210531822,
+      "sd": 0.0034916800132072
+    },
+    {
+      "dataset": "moleculenet_lipophilicity",
+      "method": "repaired_graph",
+      "degree": 32,
+      "metric": "global_relative",
+      "mean": 0.9415512882044085,
+      "sd": 0.004775609487617401
+    },
+    {
+      "dataset": "moleculenet_lipophilicity",
+      "method": "repaired_graph",
+      "degree": 128,
+      "metric": "global_relative",
+      "mean": 0.8659285491055094,
+      "sd": 0.0031279223275462948
+    },
+    {
+      "dataset": "moleculenet_tox21",
+      "method": "plain",
+      "degree": null,
+      "metric": "global_relative",
+      "mean": 0.5643617863589937,
+      "sd": 0.00018794646499589168
+    },
+    {
+      "dataset": "moleculenet_tox21",
+      "method": "combined",
+      "degree": null,
+      "metric": "global_relative",
+      "mean": 0.7068918848928764,
+      "sd": 0.0026435996252640154
+    },
+    {
+      "dataset": "moleculenet_tox21",
+      "method": "repaired_graph",
+      "degree": 16,
+      "metric": "global_relative",
+      "mean": 0.7748184087291156,
+      "sd": 0.015092570735887097
+    },
+    {
+      "dataset": "moleculenet_tox21",
+      "method": "repaired_graph",
+      "degree": 32,
+      "metric": "global_relative",
+      "mean": 0.7637220212899867,
+      "sd": 0.00309711698878679
+    },
+    {
+      "dataset": "moleculenet_tox21",
+      "method": "repaired_graph",
+      "degree": 128,
+      "metric": "global_relative",
+      "mean": 0.6837732996197753,
+      "sd": 0.0019881766823630314
+    },
+    {
+      "dataset": "moleculenet_freesolv",
+      "method": "plain",
+      "degree": null,
+      "metric": "mean_nearest",
+      "mean": 0.3239226764611279,
+      "sd": 0.09622822271088023
+    },
+    {
+      "dataset": "moleculenet_freesolv",
+      "method": "combined",
+      "degree": null,
+      "metric": "mean_nearest",
+      "mean": 0.2741590565613781,
+      "sd": 0.007245470730787179
+    },
+    {
+      "dataset": "moleculenet_freesolv",
+      "method": "repaired_graph",
+      "degree": 16,
+      "metric": "mean_nearest",
+      "mean": 0.18215462258861712,
+      "sd": 0.012833645246675872
+    },
+    {
+      "dataset": "moleculenet_freesolv",
+      "method": "repaired_graph",
+      "degree": 32,
+      "metric": "mean_nearest",
+      "mean": 0.19343308662064373,
+      "sd": 0.0006321278585133766
+    },
+    {
+      "dataset": "moleculenet_freesolv",
+      "method": "repaired_graph",
+      "degree": 128,
+      "metric": "mean_nearest",
+      "mean": 0.20814523058167347,
+      "sd": 0.006071885569972743
+    },
+    {
+      "dataset": "moleculenet_esol",
+      "method": "plain",
+      "degree": null,
+      "metric": "mean_nearest",
+      "mean": 0.2984670849206547,
+      "sd": 0.04875482616037822
+    },
+    {
+      "dataset": "moleculenet_esol",
+      "method": "combined",
+      "degree": null,
+      "metric": "mean_nearest",
+      "mean": 0.27676088484891115,
+      "sd": 0.010254317929152169
+    },
+    {
+      "dataset": "moleculenet_esol",
+      "method": "repaired_graph",
+      "degree": 16,
+      "metric": "mean_nearest",
+      "mean": 0.2100177531827632,
+      "sd": 0.02460519301817073
+    },
+    {
+      "dataset": "moleculenet_esol",
+      "method": "repaired_graph",
+      "degree": 32,
+      "metric": "mean_nearest",
+      "mean": 0.2060445680593451,
+      "sd": 0.0051039807440589596
+    },
+    {
+      "dataset": "moleculenet_esol",
+      "method": "repaired_graph",
+      "degree": 128,
+      "metric": "mean_nearest",
+      "mean": 0.24542132572137887,
+      "sd": 0.050276600886797716
+    },
+    {
+      "dataset": "moleculenet_bace",
+      "method": "plain",
+      "degree": null,
+      "metric": "mean_nearest",
+      "mean": 0.5322028325001399,
+      "sd": 0.01626786990191424
+    },
+    {
+      "dataset": "moleculenet_bace",
+      "method": "combined",
+      "degree": null,
+      "metric": "mean_nearest",
+      "mean": 0.29403775340980953,
+      "sd": 0.02437073484493324
+    },
+    {
+      "dataset": "moleculenet_bace",
+      "method": "repaired_graph",
+      "degree": 16,
+      "metric": "mean_nearest",
+      "mean": 0.37612870455572484,
+      "sd": 0.08471681744352688
+    },
+    {
+      "dataset": "moleculenet_bace",
+      "method": "repaired_graph",
+      "degree": 32,
+      "metric": "mean_nearest",
+      "mean": 0.3658601654790797,
+      "sd": 0.0933202381714987
+    },
+    {
+      "dataset": "moleculenet_bace",
+      "method": "repaired_graph",
+      "degree": 128,
+      "metric": "mean_nearest",
+      "mean": 0.29781580342186825,
+      "sd": 0.012359811024399396
+    },
+    {
+      "dataset": "moleculenet_bbbp",
+      "method": "plain",
+      "degree": null,
+      "metric": "mean_nearest",
+      "mean": 0.28327685695989885,
+      "sd": 0.06089925002556911
+    },
+    {
+      "dataset": "moleculenet_bbbp",
+      "method": "combined",
+      "degree": null,
+      "metric": "mean_nearest",
+      "mean": 0.24602106672161483,
+      "sd": 0.028258454991275363
+    },
+    {
+      "dataset": "moleculenet_bbbp",
+      "method": "repaired_graph",
+      "degree": 16,
+      "metric": "mean_nearest",
+      "mean": 0.21522478496182476,
+      "sd": 0.005678579918385819
+    },
+    {
+      "dataset": "moleculenet_bbbp",
+      "method": "repaired_graph",
+      "degree": 32,
+      "metric": "mean_nearest",
+      "mean": 0.22043540417262822,
+      "sd": 0.006992709971436393
+    },
+    {
+      "dataset": "moleculenet_bbbp",
+      "method": "repaired_graph",
+      "degree": 128,
+      "metric": "mean_nearest",
+      "mean": 0.22955908412390416,
+      "sd": 0.0004173708569502496
+    },
+    {
+      "dataset": "moleculenet_lipophilicity",
+      "method": "plain",
+      "degree": null,
+      "metric": "mean_nearest",
+      "mean": 0.40298165268718433,
+      "sd": 0.003412114022172975
+    },
+    {
+      "dataset": "moleculenet_lipophilicity",
+      "method": "combined",
+      "degree": null,
+      "metric": "mean_nearest",
+      "mean": 0.2961509791680445,
+      "sd": 0.025408327228582172
+    },
+    {
+      "dataset": "moleculenet_lipophilicity",
+      "method": "repaired_graph",
+      "degree": 16,
+      "metric": "mean_nearest",
+      "mean": 0.29217754521717626,
+      "sd": 0.008862138056548025
+    },
+    {
+      "dataset": "moleculenet_lipophilicity",
+      "method": "repaired_graph",
+      "degree": 32,
+      "metric": "mean_nearest",
+      "mean": 0.29080746382570416,
+      "sd": 0.006445318572828429
+    },
+    {
+      "dataset": "moleculenet_lipophilicity",
+      "method": "repaired_graph",
+      "degree": 128,
+      "metric": "mean_nearest",
+      "mean": 0.33450302291804784,
+      "sd": 0.011925689067741803
+    },
+    {
+      "dataset": "moleculenet_tox21",
+      "method": "plain",
+      "degree": null,
+      "metric": "mean_nearest",
+      "mean": 0.3721255147601328,
+      "sd": 0.04434957896879121
+    },
+    {
+      "dataset": "moleculenet_tox21",
+      "method": "combined",
+      "degree": null,
+      "metric": "mean_nearest",
+      "mean": 0.3076478371584928,
+      "sd": 0.003226402712907733
+    },
+    {
+      "dataset": "moleculenet_tox21",
+      "method": "repaired_graph",
+      "degree": 16,
+      "metric": "mean_nearest",
+      "mean": 0.24855879215783971,
+      "sd": 0.0013445169335873444
+    },
+    {
+      "dataset": "moleculenet_tox21",
+      "method": "repaired_graph",
+      "degree": 32,
+      "metric": "mean_nearest",
+      "mean": 0.24683188922302698,
+      "sd": 0.0022311619551228534
+    },
+    {
+      "dataset": "moleculenet_tox21",
+      "method": "repaired_graph",
+      "degree": 128,
+      "metric": "mean_nearest",
+      "mean": 0.2509512263312135,
+      "sd": 0.0014708753625539805
+    }
+  ],
+  "scaling": [
+    {
+      "cores": 2,
+      "n": 10000,
+      "epsilon": 0.0,
+      "seconds": [
+        6.840574534609914
+      ],
+      "median": 6.840574534609914
+    },
+    {
+      "cores": 2,
+      "n": 100000,
+      "epsilon": 0.0,
+      "seconds": [
+        508.27120010741055,
+        567.1918399482965,
+        843.6267619393766
+      ],
+      "median": 567.1918399482965
+    },
+    {
+      "cores": 2,
+      "n": 10000,
+      "epsilon": 0.01,
+      "seconds": [
+        4.437838811427355
+      ],
+      "median": 4.437838811427355
+    },
+    {
+      "cores": 2,
+      "n": 100000,
+      "epsilon": 0.01,
+      "seconds": [
+        50.697528606280684,
+        40.06766567192972,
+        39.13813473470509
+      ],
+      "median": 40.06766567192972
+    },
+    {
+      "cores": 32,
+      "n": 2000000,
+      "epsilon": 0.01,
+      "seconds": [
+        250.29446679819375,
+        243.89957618084736,
+        234.8716611790005
+      ],
+      "median": 243.89957618084736
+    }
+  ],
+  "deployment": [
+    {
+      "method": "random",
+      "cohort": "interpolation",
+      "instances": 20,
+      "agreement": 1.0,
+      "mean_bias": -0.0006415783682233389,
+      "ci": [
+        -0.04403403999163219,
+        0.046583891353338104
+      ]
+    },
+    {
+      "method": "plain",
+      "cohort": "interpolation",
+      "instances": 20,
+      "agreement": 0.4,
+      "mean_bias": 0.5844467563061804,
+      "ci": [
+        0.44016383497982264,
+        0.7210245201754732
+      ]
+    },
+    {
+      "method": "combined",
+      "cohort": "interpolation",
+      "instances": 20,
+      "agreement": 0.0,
+      "mean_bias": 0.9831118501850942,
+      "ci": [
+        0.8216770297721422,
+        1.145359520840809
+      ]
+    },
+    {
+      "method": "oracle_family_holdout",
+      "cohort": "interpolation",
+      "instances": 20,
+      "agreement": 0.0,
+      "mean_bias": 0.8949452597167881,
+      "ci": [
+        0.7121412992341178,
+        1.0767629012573223
+      ]
+    },
+    {
+      "method": "random",
+      "cohort": "new_family",
+      "instances": 20,
+      "agreement": 0.0,
+      "mean_bias": -0.9327298328088178,
+      "ci": [
+        -1.0399929295787929,
+        -0.8262924974497132
+      ]
+    },
+    {
+      "method": "plain",
+      "cohort": "new_family",
+      "instances": 20,
+      "agreement": 0.6,
+      "mean_bias": -0.2408502036740853,
+      "ci": [
+        -0.42238067702145254,
+        -0.06189812958162446
+      ]
+    },
+    {
+      "method": "combined",
+      "cohort": "new_family",
+      "instances": 20,
+      "agreement": 1.0,
+      "mean_bias": -0.026562038179437232,
+      "ci": [
+        -0.20690209885904,
+        0.1505693605106313
+      ]
+    },
+    {
+      "method": "oracle_family_holdout",
+      "cohort": "new_family",
+      "instances": 20,
+      "agreement": 1.0,
+      "mean_bias": -0.10400457198990928,
+      "ci": [
+        -0.3203550476158432,
+        0.1094265907288915
+      ]
+    }
+  ]
+}

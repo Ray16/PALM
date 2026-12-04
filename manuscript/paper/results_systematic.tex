@@ -19,7 +19,8 @@ accuracy.
 (B) The same error divided by the true cut. Each point is the largest error
 among six datasets, three seeds and five partitions (one optimized and four
 count-preserving perturbations). Ordinary and cubed kernels use their own
-reference values. The dotted line marks 256 landmarks. These finite checks do
+reference values. Both panels use the same logarithmic percentage scale;
+the dotted line marks 256 landmarks. These finite checks do
 not establish a uniform guarantee.}
 \label{fig:current-fidelity}
 \end{figure}
@@ -63,12 +64,14 @@ consistent ordering across both criteria.
 
 \begin{figure}[htbp]
 \centering\includegraphics[width=6.5in]{systematic/quality.pdf}
-\caption{Global and local separation can favor different settings.
-(A) Original-kernel overlap relative to count-matched random assignment.
-(B) Mean maximum test-to-training Tanimoto similarity. Points and bars show
-three-seed means and standard deviations on the same retained molecules with
-a 1\% size tolerance. Graph labels specify neighbor degree. Lower is better
-for both measures; the dotted line in (A) is the random expectation.}
+\caption{Global and local separation can favor different settings. Each panel
+compares five settings on one dataset using identical axes. Moving left reduces
+original-kernel overlap relative to count-matched random assignment; moving
+down reduces mean maximum test-to-training Tanimoto similarity. Points show
+three-seed means, with horizontal and vertical bars showing sample standard
+deviations on the same retained molecules with a 1\% size tolerance. Graph
+labels specify neighbor degree. The dotted line marks the random expectation
+for global overlap.}
 \label{fig:current-quality}
 \end{figure}
 
@@ -130,10 +133,11 @@ speedup.
 \centering\includegraphics[width=6.5in]{systematic/cpu_scaling.pdf}
 \caption{Capacity tolerance affects cost; hardware protocols are shown separately.
 (A) Matched two-core CPU ChEMBL runs with exact counts or a 1\% corridor.
-Lines connect medians, faint points show completed seeds, and the arrow marks
-the 14.1$\times$ gap at 100,000 molecules.
+Lines connect medians and faint points show completed seeds. At 100,000
+molecules the medians are 567.2 and 40.1 seconds, a 14.1$\times$ ratio.
 (B) Three separate 32-core CPU runs on a second x86\_64 host at two million
-molecules; the horizontal mark is their median. Both use rank 256, four starts
+molecules with a 1\% corridor; the vertical dotted mark is their median
+(243.9 seconds). Vertical offsets only separate the three points. Both use rank 256, four starts
 and two refined candidates. Panel axes have different scales. Times exclude
 loading, warm-up and auditing. Budget failures and the combined-setting timings
 are retained in the supplement.}
@@ -165,8 +169,10 @@ interpolation instances. Plain splitting lies between these outcomes
 \begin{figure}[htbp]
 \centering\includegraphics[width=6.5in]{systematic/deployment.pdf}
 \caption{The appropriate split depends on the transfer task.
-(A) Model-ranking agreement between the test fold and an independent cohort
-across twenty synthetic instances. (B) Test RMSE minus independent-cohort RMSE
+(A) Counts of model-ranking agreement between the test fold and an independent
+cohort out of twenty synthetic instances; darker cells indicate more agreement.
+Known and new denote known-family and new-family cohorts.
+(B) Test RMSE minus independent-cohort RMSE
 for the family-sensitive model, with 95\% bootstrap intervals across instances.
 Negative values are optimistic estimates of cohort error. Known-family cohorts
 reuse training families; new-family cohorts contain unseen families. The family

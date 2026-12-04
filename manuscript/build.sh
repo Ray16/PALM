@@ -2,6 +2,7 @@
 set -euo pipefail
 manuscript_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 python "$manuscript_root/tools/render_post_review.py" --paper "$manuscript_root/paper"
+python "$manuscript_root/tools/render_figures.py" --paper "$manuscript_root/paper"
 cd "$manuscript_root/paper"
 mkdir -p logs
 for document in manuscript supplement; do

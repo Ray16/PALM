@@ -1,0 +1,62 @@
+[
+  {
+    "figure": "concept",
+    "width_inches": 6.5,
+    "height_inches": 5.8,
+    "pdf_font_sizes_pt": [
+      18.0
+    ],
+    "text_overlaps": [],
+    "clipped_text": [],
+    "panel_overlaps": [],
+    "sha256": "3d8ca3ac4b8c4f39651b002332b0847ba6f31a8a58fd9cd194908c45aaf6fd95"
+  },
+  {
+    "figure": "fidelity",
+    "width_inches": 6.5,
+    "height_inches": 4.3,
+    "pdf_font_sizes_pt": [
+      18.0
+    ],
+    "text_overlaps": [],
+    "clipped_text": [],
+    "panel_overlaps": [],
+    "sha256": "9cb241db1a4f517443b7a9c0905b6f8821ae3c2fc8d3ddfd0b7445e5062a81e2"
+  },
+  {
+    "figure": "quality",
+    "width_inches": 6.5,
+    "height_inches": 7.6,
+    "pdf_font_sizes_pt": [
+      18.0
+    ],
+    "text_overlaps": [],
+    "clipped_text": [],
+    "panel_overlaps": [],
+    "sha256": "4da8295c8e065ba59f4e85b61adfc8c6938d4fc3b214b4b8b2ef77f6c3536d1e"
+  },
+  {
+    "figure": "cpu_scaling",
+    "width_inches": 6.5,
+    "height_inches": 6.1,
+    "pdf_font_sizes_pt": [
+      18.0
+    ],
+    "text_overlaps": [],
+    "clipped_text": [],
+    "panel_overlaps": [],
+    "sha256": "d3443ab9a417896e6ccc853418ba4459c5134764c74cf94d5a3a0a56447f78c3"
+  },
+  {
+    "figure": "deployment",
+    "width_inches": 6.5,
+    "height_inches": 6.8,
+    "pdf_font_sizes_pt": [
+      18.0
+    ],
+    "text_overlaps": [],
+    "clipped_text": [],
+    "panel_overlaps": [],
+    "sha256": "71a843d57fb806b0170bc7303351b608f3f350fc68a6249291cab171b3b19209"
+  }
+]

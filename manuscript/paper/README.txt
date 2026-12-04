@@ -3,7 +3,7 @@ Scalable Dataset Splitting through Constrained Low-Rank Similarity Optimization
 
 Current reporting revision: 3 December 2026.
 Main document: main.tex (loads manuscript.tex). Supplement: supplement.tex.
-Build with pdfLaTeX and BibTeX. The checked main and supplement have 24 and
+Build with pdfLaTeX and BibTeX. The checked main and supplement have 23 and
 28 pages. The supplement uses manuscript.aux for cross-document labels.
 
 The primary numerical evidence remains frozen at PALM commit a171cfd,
