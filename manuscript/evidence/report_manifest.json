@@ -1,0 +1,13 @@
+{
+  "review_date": "2026-12-03",
+  "input_sha256": "0926e5184d75b28ea3d5a444cf1a12ba3e97146b4419eb86675bcc3378a9ffb3",
+  "predictive_cases": 150,
+  "sampling_cases": 72,
+  "summary": "Per-dataset means, sample SD (ddof=1), and paired stratified-minus-plain changes",
+  "historical_producer": "Original script identifies e02a347+; exact dirty producer state was not preserved",
+  "limitations": [
+    "Historical assignments, realized fold counts, fitted models and full environment are absent from this extension artifact",
+    "No historic assignments or counts have been inferred or regenerated as original evidence",
+    "Post-freeze observations are descriptive and distinct from the frozen dev3 controls"
+  ]
+}

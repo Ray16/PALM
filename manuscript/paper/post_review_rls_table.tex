@@ -1,0 +1,14 @@
+\begin{table}[htbp]\centering\small
+\begin{tabular}{lrrrr}
+\toprule
+Dataset & Uniform (\%) $\downarrow$ & \texttt{kmeans++} (\%) $\downarrow$ & \texttt{kmeans||} (\%) $\downarrow$ & RLS (\%) $\downarrow$\\\midrule
+FreeSolv & $19.29 \pm 4.07$ & $16.88 \pm 1.87$ & $19.44 \pm 4.42$ & $21.79 \pm 6.34$\\
+ESOL & $38.90 \pm 5.54$ & $37.84 \pm 0.47$ & $37.67 \pm 1.60$ & $37.94 \pm 6.36$\\
+BACE & $12.60 \pm 1.77$ & $7.74 \pm 2.09$ & $9.15 \pm 0.80$ & $9.67 \pm 0.58$\\
+BBBP & $46.45 \pm 1.75$ & $43.32 \pm 1.61$ & $41.24 \pm 2.10$ & $43.84 \pm 3.13$\\
+Lipophilicity & $46.50 \pm 1.16$ & $43.35 \pm 0.54$ & $44.90 \pm 0.98$ & $47.34 \pm 1.18$\\
+Tox21 & $65.22 \pm 3.74$ & $64.51 \pm 2.24$ & $64.79 \pm 1.87$ & $65.38 \pm 1.74$\\
+\bottomrule\end{tabular}
+\caption{Cubed-kernel ($p=3$, rank 256) cut-relative approximation error (\%) across four landmark sampling strategies on six MoleculeNet datasets (mean $\pm$ SD over three seeds, evaluated via 16,384 independent pair draws on the returned 80/10/10 partition). Across all four samplers, cut-relative error remains substantial on larger datasets (e.g., $\approx 65\%$ on Tox21), confirming that tensor-product effective-rank inflation rather than landmark selection alone governs $S^{\circ 3}$ accuracy at fixed rank.}
+\label{tab:rls-p3}
+\end{table}

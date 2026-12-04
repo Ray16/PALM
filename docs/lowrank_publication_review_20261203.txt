@@ -1,6 +1,17 @@
 Critical review: low-rank dataset splitting and accompanying manuscript
 Reviewed 3 December 2026
 
+Revision status, 3 December 2026
+
+The subsequent reporting revision fixes the clipped table, replaces pooled raw
+RMSE with per-dataset scores, adds all five methods with sample SDs and paired
+changes, identifies Tox21--NR-AR, distinguishes raw from random-normalized global
+scores, documents the missing historical provenance, qualifies the spectral and
+fold-size claims, and reduces the active supplement from 58 to 28 pages.
+The original assessment below records the draft that was reviewed. Real
+independent deployment validation, broader novelty controls and author-supplied
+declarations remain open; those have not been fabricated by the revision.
+
 Verdict
 
 The work has a credible publishable contribution as a focused computational

@@ -1,0 +1,562 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage{amsmath,amssymb,booktabs,graphicx,natbib,hyperref,placeins}
+\usepackage[font=small,labelfont=bf]{caption}
+\setlength{\emergencystretch}{2em}
+\setlength{\textfloatsep}{15pt plus 3pt minus 3pt}
+\setlength{\floatsep}{12pt plus 2pt minus 2pt}
+\renewcommand{\topfraction}{0.95}
+\renewcommand{\bottomfraction}{0.95}
+\renewcommand{\textfraction}{0.05}
+\renewcommand{\floatpagefraction}{0.7}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\graphicspath{{figures/}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\cut}{\mathcal{C}}
+\newcommand{\nnl}{\operatorname{NNL}}
+\input{systematic_numbers.tex}
+\input{revision_numbers.tex}
+\input{odac25_numbers.tex}
+\input{controls_numbers.tex}
+\input{native_split_numbers.tex}
+\title{Scalable Dataset Splitting through Constrained Low-Rank Similarity Optimization}
+\author{}
+\date{}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Similarity-aware splits define a transfer task, but dense cross-fold objectives
+are expensive to optimize. We combine Nystr\"om kernel factors with
+capacity-constrained assignment, optional group preservation and independent
+original-kernel audits. Compact fold sums evaluate the factor-space cut exactly;
+compression error and heuristic search error remain separate. In matched
+32,000-molecule controls on two CPU cores, rank-256 optimization takes
+\ControlsLargeFactorSeconds{} seconds versus \ControlsLargeDenseSeconds{}
+seconds for a dense implementation, with similar original-kernel cuts and
+\ControlsLargeFactorRSS{} versus \ControlsLargeDenseRSS{} GiB peak process
+memory. Separate protocols demonstrate splitting at millions of records.
+Constraint-matched comparisons show that apparent quality advantages can
+disappear when groups are also preserved, while aggregate overlap and
+nearest-training exposure can favor different partitions. Powered kernels are
+substantially harder to compress than ordinary Tanimoto. The contribution is an
+auditable accuracy--cost trade-off for constrained dense-cut optimization.
+Predictive sensitivity studies illustrate task and target-composition dependence;
+real independent outcomes are still needed to establish deployment validity.
+\end{abstract}
+
+\noindent\textbf{Keywords:} dataset splitting; similarity; Nystr\"om approximation;
+model evaluation; molecular machine learning.
+
+\section{Introduction}
+
+A dataset split defines the generalization task used to evaluate a model.
+Predicting another member of a known chemical series differs from predicting a
+new series. Random, scaffold, cluster and temporal splits impose different
+boundaries and can change measured performance
+\citep{wu2018moleculenet,yang2019representations}. Lo-Hi distinguishes lead
+optimization from novel-hit identification \citep{steshin2023lohi}; temporal
+studies and SIMPD instead relate evaluation to a project's development history
+\citep{sheridan2013timesplit,landrum2023simpd}. A useful splitter must support a
+specified transfer task at a practical computational cost.
+
+Minimizing similarity between folds offers one way to construct such a
+boundary. A dense objective includes every pair, but its explicit matrix needs
+quadratic storage. DataSAIL reduces the problem through clustering and integer
+programming \citep{joeres2025datasail,joeres2026datasailaddendum}; graph methods
+retain selected pairwise relationships. We study a complementary approach:
+approximate the dense kernel by short feature vectors, then optimize the cut
+using their sums within each fold (Figure~\ref{fig:overview}). This preserves a
+dense objective without storing all pairwise similarities.
+
+Nystr\"om approximation and its connections to kernel clustering are established
+\citep{williams2000nystrom,dhillon2004kernel,gittens2016nystrom,wang2019scalablekernel,chitta2011}.
+Our contribution is a splitting framework for the unnormalized dense cut with
+unequal fold capacities, explicit group contracts, practical search and
+independent original-kernel checks. We do not propose a new Nystr\"om
+approximation or transfer kernel k-means guarantees to this objective. At equal
+fixed counts the optima coincide; unequal counts remove the per-cluster
+normalization used by kernel k-means. Spectral molecular splits also induce
+structured covariate shift \citep{klarner2023covariate}; inducing shift is not
+by itself evidence of a useful deployment boundary. The central question is whether compact factors preserve enough of the
+intended objective to support useful optimization. We separate representation
+error from search error through direct dense controls with the same initial
+assignments and optimization routines. Comparisons with DataSAIL and the
+threshold-connected components of CCPart \citep{fernandez2024hestia} then test
+how grouping changes the set of admissible partitions.
+
+A small sum of cross-fold similarities need not imply that every test entity
+has a dissimilar training neighbor. Many weak pairs can dominate the sum,
+while a small number of close analogues determine local exposure. We therefore
+report aggregate overlap and nearest-training similarity separately. Kernel
+powers emphasize strong pairs, and capped groups constrain related entities to
+move together; both change the problem and its computational requirements.
+
+Six molecular datasets provide the primary accuracy and optimization controls,
+ChEMBL provides scaling measurements, and independent synthetic cohorts test
+how split design affects model selection. Released molecular partitions extend
+the structural comparison to 3.75 million records. An ODAC25 case demonstrates
+a metadata-only composition holdout. These applications assess different
+aspects of the framework; none substitutes for observing performance on a real,
+independently specified deployment task.
+
+\begin{figure}[!htbp]
+\centering\includegraphics[width=6.5in]{systematic/concept.pdf}
+\caption{From a similarity kernel to an audited split. (1) Nystr\"om factors
+represent pairwise similarities from $r$ landmarks, (2) fold sums support
+capacity-constrained optimization, and (3) independent original-kernel checks
+evaluate global overlap (\textbf{G}), local nearest-training exposure
+(\textbf{L}), and approximation fidelity (\textbf{F}). These checks answer
+different questions. The schematic is illustrative, not an experimental result.}
+\label{fig:overview}
+\end{figure}
+
+\section{Low-rank similarity splitting}
+\label{sec:framework}
+
+\subsection{Objective and separation measures}
+
+Let $S\in\R^{n\times n}$ be a symmetric, nonnegative, positive-semidefinite
+similarity kernel, and let $z_i$ denote entity $i$'s fold. Define the unordered
+cross-fold cut and its normalized overlap as
+\begin{equation}
+ \cut_S(z)=\sum_{i<j}S_{ij}\mathbf{1}[z_i\ne z_j],
+ \qquad L_S(z)=\frac{\cut_S(z)}{\sum_{i<j}S_{ij}}.
+ \label{eq:cut}
+\end{equation}
+The denominator is independent of the partition, and diagonal entries do not
+contribute. We report the ratio only when the denominator is positive. Nonnegative
+similarity is essential to this interpretation. Positive semidefiniteness alone
+does not make a signed cosine kernel an overlap measure.
+
+For actual fold counts $n_c$, the random expectation of the global fraction is
+\begin{equation}
+ \mathbb{E}[L_S]=1-\frac{\sum_c n_c(n_c-1)}{n(n-1)}.
+ \label{eq:random}
+\end{equation}
+The primary global score is $L_S/\mathbb{E}[L_S]$.
+The primary local score is the raw mean
+$\nnl=|T|^{-1}\sum_{i\in T}\max_{j\in R}S_{ij}$, where $T$ is the test fold
+and $R$ the training fold. Lower values indicate less overlap.
+For native multi-role applications, we first evaluate each held-out role
+separately and summarize their means with population weights; the role-specific
+scores remain available. This summary preserves the released partition roles.
+
+\subsection{Low-rank representation}
+
+We construct a Nystr\"om factor from $r$ landmarks. If $C$ contains
+entity--landmark similarities and $W=U\Lambda U^\top$ is the landmark kernel,
+retaining its numerically positive eigenvalues gives
+$B=CU_+\Lambda_+^{-1/2}$ and $\widetilde S=BB^\top$.
+For fold sums $p_c=\sum_{i:z_i=c}B_i$, the cut of the approximate kernel is given exactly by
+\begin{equation}
+ \cut_{\widetilde S}(z)=
+ \frac12\left(\left\|\sum_c p_c\right\|^2-\sum_c\|p_c\|^2\right).
+ \label{eq:factor}
+\end{equation}
+Factor storage and fold-sum construction require $O(nr)$ space and work,
+respectively. This identity makes repeated objective evaluation practical
+without constructing $\widetilde S$.
+
+When fold sizes are equal and fixed, minimizing this cut has the same optima as
+kernel k-means. Unequal capacities weight within-fold similarity differently,
+so standard kernel k-means guarantees do not transfer directly. The supplement
+derives the objective identity and a conditional approximation-error bound.
+
+\subsection{Constrained optimization and accuracy checks}
+
+Largest-remainder rounding converts requested proportions into integer targets
+summing to $n$. Zero tolerance enforces those targets exactly; positive
+tolerance permits a declared two-sided corridor relative to each requested fold size,
+with integer rounding. Each seeded restart alternates
+between calculating fold sums and proposing assignments that satisfy the size
+constraints. Proposals are accepted only if they do not increase the factor
+objective. The best assignment candidates are refined before the final
+partition is selected. Legal single moves operate within a corridor; swaps
+preserve exact counts \citep{fiduccia1982,kernighan1970}. The standard setting
+uses four restarts, at most 25 assignment iterations and two refined
+candidates. The optimizer remains heuristic. The supplementary algorithm summarizes the
+full constrained low-rank splitting procedure.
+
+
+
+Rank can be fixed or selected using a bounded accuracy budget. The optional
+joint policy increases the number of sampled pairs when uncertainty prevents a
+decision. It increases rank when the estimated error is established as too
+large or the pair-sampling budget is exhausted. It accounts for all checks over
+a declared rank--sample grid and uses a separate final audit. The cut criterion
+measures error for the returned partition, divided by the kernel's total
+absolute off-diagonal mass. It is not relative error in the cut itself: a
+small cut can have a large relative error under the same mass-normalized tolerance. Establishing this tolerance does not certify a
+uniform approximation over all partitions or a near-optimal partition. Budget
+failure is reported explicitly.
+
+\subsection{Controlling strong local relationships}
+
+For integer $p\ge1$, we can factorize the elementwise power $S^{\circ p}$. The
+Schur product theorem preserves positive semidefiniteness. Powering reduces
+weak similarities relative to strong ones: $0.1^3=0.001$, whereas
+$0.7^3=0.343$. If $N_\tau(z)$ counts crossing pairs with similarity at least
+$\tau>0$, then $\cut_{S^{\circ p}}(z)\ge\tau^pN_\tau(z)$. The powered cut
+consequently provides a soft penalty on strong crossing pairs. It is distinct
+from the mean nearest-neighbor evaluation score, and its approximation
+requirements must be checked separately.
+
+Grouping restricts which assignments are permitted. We process top-32-neighbor
+edges above a threshold in decreasing similarity, merging components subject to
+a size cap. A group's factor is the sum of its members' rows; its weight is
+their count. Group contraction therefore preserves the factor objective
+exactly. The combined molecular setting uses $p=3$, threshold 0.4, and a cap of
+half the smallest target fold, with component growth frozen after a cap-blocked
+merge. We refer to the unpowered, ungrouped method as the plain setting and to
+the powered, grouped method as the combined setting.
+
+The size-constraint policy determines what happens when whole groups cannot be
+assigned within the fold capacities. The default count-first policy may
+dissolve groups and reports that relaxation. The strict policy preserves every
+group or reports infeasibility or an unresolved feasibility check. Neither
+capped grouping nor a powered objective guarantees that every pair above the
+threshold stays within one fold. All reported separation scores use the
+original, unpowered kernel.
+
+\subsection{Computational scope}
+
+The factor avoids storing a quadratic-size matrix, but some computations can
+still require quadratic work. Input features still require $O(nd)$ space and
+can dominate process memory. Factor construction, assignment sorting and the
+number of accepted refinement moves determine runtime. Exact neighbor
+construction adds quadratic pairwise arithmetic even when temporary memory is
+blocked. We therefore report scaling separately for the plain and combined
+settings. Refinement under exact counts can also cost substantially more than
+refinement within a relaxed corridor. Each timing and memory measurement states
+which operations it includes.
+
+\FloatBarrier
+\section{Results}
+\input{results_systematic.tex}
+\input{odac25_results.tex}
+\FloatBarrier
+
+\section{Discussion}
+
+The main computational result is that compact factors can support constrained
+optimization of a dense similarity cut. The direct dense controls isolate this
+benefit from changes in initialization or search. At modest sample sizes,
+factor construction can cost more than dense optimization; as the dataset
+grows, compression reduces storage and becomes faster. The result is an
+accuracy--cost trade-off, conditional on the kernel, rank and constraints.
+
+Approximation accuracy and optimization quality remain separate limitations.
+The ordinary Tanimoto kernel is represented accurately at modest rank in the
+tested datasets, whereas its cubed counterpart can have substantial
+cut-relative error. Even an exact representation leaves nonzero heuristic gaps
+on some enumerated small instances. Future algorithmic work should therefore
+evaluate the original-kernel cut after optimization, rather than treating
+better reconstruction or additional search as sufficient evidence of a better
+partition. The current returned-cut audit addresses a fixed partition; it does
+not certify the optimum over all feasible assignments.
+
+Constraints are equally important when comparing methods. Matching counts
+alone gives low rank access to partitions that a group-based comparator cannot
+return. The DataSAIL controls show that matching those groups removes the
+average global advantage seen under count matching alone. CCPart similarly
+shows that relaxing component constraints can reduce aggregate overlap while
+increasing nearest-training exposure. Powers, graphs and groups should thus be
+chosen to express the intended boundary, with both global and local metrics
+reported. A lower value of one metric does not establish a universally better
+split.
+
+The independent-cohort experiment makes this task dependence explicit. Random
+splits reflect known-family interpolation, whereas stronger family separation
+reflects transfer to unseen families in the specified generator. The ridge
+reference receives the generative stable features, so this experiment is a
+mechanism study rather than evidence of real prospective performance. The
+native molecular and ODAC25 applications likewise establish structural
+boundaries, not predictive validity. In ODAC25, millions of configurations are
+assigned through a small representative problem; the ChEMBL and native
+molecular experiments provide the distinct evidence for large-scale numerical
+optimization.
+
+\subsection*{Limitations}
+
+The present evidence comes from convenience datasets, with molecular similarity
+defined primarily by Morgan fingerprints. Four structural and methodological
+limitations warrant explicit attention. First, unweighted min-cut weights each
+fold's within-fold similarity quadratically in its size ($O(n_c^2)$): under
+skewed capacities such as 80/10/10 or ODAC25's 97.9/2.1, the objective can favor
+retaining dense clusters in the large training fold, contributing to composition
+or class-proportion shift (see the supplementary objective identities).
+This tendency depends on the kernel and feasible set; stratification controls
+selected label summaries rather than all distributional differences.
+Second, powered kernels have tensor-product feature maps and can
+exhibit large cut-relative approximation errors at modest rank, while capped
+grouping relies on neighbor construction whose exact cost remains quadratic.
+Third, exact capacities can make pairwise-swap refinement expensive, strict
+whole-group packing can be infeasible, and linear factor storage does not
+remove the memory cost of input features or auditing. Fourth, on the three
+development datasets used to compare probe policies at equal confidence, fixed
+32,768-pair probes establish the same tolerance faster than joint adaptive
+allocation, supporting fixed probes as the default.
+
+For practical use, the transfer task, representation, retention rules and fold
+constraints should be specified before final model outcomes are inspected.
+Global overlap, nearest-training exposure, target composition and original-kernel
+fidelity should accompany the resulting assignments. Label-informed changes
+belong to benchmark design or sensitivity analysis and require a separate final
+evaluation. Real dated outcomes and independent prospective benchmarks remain
+the essential next step toward establishing when these structural boundaries
+improve predictive evaluation.
+
+\section{Methods}
+\label{sec:methods}
+
+\subsection{Datasets and representations}
+
+The six full molecular datasets are FreeSolv, ESOL, BACE, BBBP, Lipophilicity
+and Tox21 \citep{wu2018moleculenet}. Radius-two Morgan fingerprints have 1024
+bits, with binary Tanimoto similarity \citep{rogers2010fingerprints,ralai2005}.
+Structural optimization does not use response values and retains every input
+entity for which features were successfully generated. Raw-input, feature,
+source and assignment hashes identify the exact observations. The supplementary
+earlier-release studies include the eleven-dataset molecular comparison, two
+composition-descriptor materials checks, neural-model reuse and external
+assays.
+
+\subsection{Controls and established comparators}
+
+The group mechanism study uses three seeds and exact 80/10/10 counts. For each
+dataset and seed, a single set of capped groups is fixed. The control is a
+seeded assignment that satisfies the fold capacities and is constructed without
+using factor values. Optimization with unpowered and cubed factors starts from
+this assignment and preserves every group. Exact small-instance references use
+twenty 12-entity binary datasets, counts 8/2/2, powers one and three, and
+landmark counts 2, 4, 8 and 12. Enumerating all feasible assignments measures
+approximation and optimization gaps separately, both without groups and with
+pairs as indivisible groups.
+
+DataSAIL is the established comparator for reducing dense cross-fold similarity
+\citep{joeres2025datasail,joeres2026datasailaddendum}. An ordinary weighted
+k-nearest-neighbor graph tests the alternative of selecting pairs rather than
+compressing their similarities. We use Mt-KaHyPar's Graph API, QUALITY preset
+and CUT objective \citep{gottesburen2024}, with degrees 16, 32 and 128. Exact
+top-k construction, safe integer weight encoding, partitioning and any repairs
+needed to satisfy lower and upper count bounds are included in the split time.
+Native and repaired assignments are retained separately.
+
+The six-dataset graph and low-rank comparison uses three split seeds, 8:1:1
+proportions and tolerance 0.01. DataSAIL 1.3.0 uses C1e with SCIP on FreeSolv,
+ESOL, BACE and BBBP. Its prespecified grid combines cluster counts $9$,
+$\max(9,\lfloor n/50\rfloor)$ and $\max(9,\lfloor n/20\rfloor)$ with solver
+budgets of 60 and 300 seconds, $\delta=0.1$ and $\epsilon=0.01$. For every
+native assignment, we construct an entity-level low-rank control with identical
+counts and a second control that also preserves the groups passed to the native
+solver. Equal groups do not make DataSAIL's linked cluster similarities
+identical to the entity-level dense objective. We report solver-declared
+infeasibility as an outcome and do not impute a score.
+
+Lo-Hi, UMAP/Ward, scaffold and Butina comparisons address additional retention
+or grouping contracts and remain in the explicitly versioned archival studies
+\citep{steshin2023lohi,hernandez2023clustering,guo2025umap,bemis1996frameworks,butina1999clustering}.
+Their retained subsets and realized counts accompany the comparisons. We report
+these comparisons separately from controls with equal constraints.
+
+\subsection{Fidelity, accuracy budgets and computation}
+
+We assess full-kernel fidelity on six datasets using three factor seeds, five
+landmark counts and powers one and three. For each setting, we evaluate the
+current returned partition and four count-preserving perturbations against an
+independent full NumPy Tanimoto kernel. Absolute cut error is divided by the
+off-diagonal mass of the kernel at that power. This yields 900 comparisons, not
+900 independent datasets.
+
+Joint accuracy selection uses ranks 32--512, a cut tolerance of 0.05 and probe
+counts up to 32,768. For $R$ rank stages and $Q$ pair-count stages, selection
+checks allocate failure probability $0.025/(RQ)$ each. An independent final
+audit uses failure probability 0.025. A union bound gives at least 95\%
+coverage for selection and final auditing together under the bounded-sampling
+assumptions. Fixed-size probe grids use the same policy with equal initial and
+maximum pair counts. Diagnostics record pair counts, allocation decisions and
+any failure to establish the requested tolerance. Model test outcomes are not
+used to select rank or audit budgets.
+
+CPU comparisons pin workers to disjoint pairs of cores, limit native thread
+pools to two threads and disable CUDA visibility. Wall-clock split times
+include factorization, assignment, refinement and any method-specific graph or
+clustering work; feature loading, imports and quality scoring are excluded. A
+small common low-rank warm-up is reported separately. Native memory profiles
+record fresh-process peak RSS before scoring or matched controls. They include
+input arrays and framework overhead.
+
+Scaling uses nested samples of packed 2048-bit ChEMBL 37 fingerprints
+\citep{chembl37}, four restarts, two refined candidates, rank 256, and exact or
+1\% capacity corridors. The plain and combined settings are measured
+separately. Independent large-data audits use 262,144 uniform pair draws and up
+to 128 uniformly sampled test queries, each evaluated against the complete
+training fold. A conservative bounded-mean interval describes query-sampling
+uncertainty. End-to-end budgets include loading and auditing. Failures to
+complete within these budgets are reported separately from split-call timings.
+
+\subsection{Post-freeze predictive sensitivity study}
+
+A separate December validation extension compares random, scaffold, plain,
+label-stratified and combined low-rank splits using five seeds and requested
+80/10/10 proportions. Its implementation follows the later development source,
+not the frozen v0.2.0.dev3 producer. All targets are finite-label subsets;
+Tox21 uses NR-AR alone (7,258 records), rather than all twelve tasks or all
+7,823 structurally retained entities. Models use the same 1024-bit fingerprints
+as the structural study. Random forests use 100 trees; XGBoost uses 200 trees,
+maximum depth six, learning rate 0.1, and row and column subsampling 0.8. Settings
+are fixed rather than tuned, and the validation fold is unused. The split seed
+also indexes learner randomness, so seed SD combines both sources.
+
+Classification stratification uses binary labels; regression uses five
+whole-dataset target-quantile bins. This is label-informed benchmark construction.
+Scaffold packing preserves scaffolds but can alter realized fold counts, and
+rounding differs between the random and low-rank adapters. The preserved
+extension artifact contains scalar outcomes but no assignments or realized
+counts. These observations therefore describe sensitivity under the reported
+recipes, not an isolated effect of structural geometry. We report RMSE on each
+regression target's own scale and ROC-AUC separately for each classification
+task, with no pooled raw-RMSE average. This extension saves raw global cut
+fractions, unlike the random-normalized primary global scores. All methods,
+sample SDs and paired changes
+are given in the supplementary predictive section. Its provenance limitations
+are distinct from the fully manifested frozen controls.
+
+\subsection{Independent-cohort experiment and uncertainty}
+
+A synthetic regression generator supplies fifty observed families with forty
+entities each. Responses combine a linear function of four stable features, an
+independent family effect and observation noise. Nonnegative cosine features
+encode family identity and a weaker continuous signal. Two fixed models
+represent different inductive assumptions: five-neighbor regression on the
+full representation and ridge regression supplied with the generative stable
+features. Ridge regression therefore serves as a privileged invariant
+reference. Plain and combined splitting use rank 128; the plain cosine kernel
+uses its exact finite feature map when available.
+
+For twenty prespecified generative seeds, each split retains 1600 training, 200
+validation and 200 test entities. Models are fitted on training labels only. We
+compare held-out RMSE and model rankings with those obtained on two independent
+cohorts: new observations from families present in the training set, and
+observations from fifty new families. The family-reference split uses the
+generator's known family identities and is a mechanism control. Cohort outcomes
+never enter split construction. This experiment contains no real experiment
+dates or prospective application evidence.
+
+Summaries average seeds within each dataset before averaging datasets. DataSAIL
+configuration comparisons likewise average configurations within datasets
+first. Descriptive bootstrap intervals resample dataset means or independent
+synthetic instances, using 10,000 draws and seed 31415. Seeds, models and
+perturbations of the same dataset are not treated as independent projects. All
+method settings, realized counts, native outcomes and per-case timing and
+memory scopes are retained.
+
+\input{controls_methods.tex}
+
+\subsection{Native molecular partitions at scale}
+
+The additional PCQM4Mv2, MOSES and ogbg-molpcba comparisons preserve released
+partition roles and use the same retained, fingerprinted rows for every method.
+A validated four-role specification adapter passes PCQM4Mv2 assignments to the
+unchanged numerical routines; earlier producer versions remain pinned. The
+exact-count control uses four starts and assignment only. The 1\% corridor
+setting uses four starts and two refined candidates, subject to the standard
+two-million-row refinement cutoff. Three seeds are used per low-rank setting.
+Workers use 16 pinned CPU cores on the primary x86\_64 Linux host. The public-call clock includes factor
+construction and enabled optimization, while prepared-input loading, unpacking,
+input-adapter construction, common warm-up and independent auditing are outside
+it. Peak RSS is captured before auditing; original native construction costs
+are not supplied.
+
+Quality uses 262,144 common uniform distinct-record pairs and 128 uniform
+queries per held-out role, each compared with the entire returned training
+fold using exact original Tanimoto. Pair-block and query bootstraps describe
+Monte Carlo sampling uncertainty at fixed partitions. Source identities,
+parsing losses, per-role definitions, all outcomes, independent numerical checks
+and saved-landmark fidelity audits are detailed in the supplement.
+
+\subsection{Implementation and reproducibility}
+
+The direct-kernel, component and CCPart controls added in this revision use
+the same frozen numerical package as the primary studies. Their own manifest
+pins the control adapters, upstream CCPart source, inputs and assignments.
+The original study records are retained without relabeling their producer
+versions. The added comparison and independent replay are described in the
+Supplementary Information.
+The native-split extension separately versions its four-role specification
+adapter while retaining the same numerical factor and optimization functions.
+
+The primary molecular studies use numerical package v0.2.0.dev3. The
+ODAC25 case uses the frozen v0.1 factor implementation with a separate
+exact-count group assignment, rather than the primary v0.2.0.dev3 point-level
+solver. Its weighted adapter is detailed in the ODAC25 section of the
+Supplementary Information. AI assistance supported code development, analysis
+scripting and manuscript preparation. Numerical claims are checked against
+saved observations, source and assignment hashes, independent kernel
+calculations and targeted regression tests. The ODAC25 case also includes a
+separate offline replay and numerical audit; its tables are generated from the
+verified records.
+
+Earlier-release molecular, materials and assay studies are identified
+separately in the Supplementary Information. They provide supporting evidence
+rather than measurements of the primary implementation. In particular, earlier
+v0.1 H100 timings are retained as archival measurements. Independent NumPy
+calculations check the saved global and local scores. Threshold ramps and
+alternative fingerprints are supporting diagnostics with definitions separate
+from the primary local score. The software also supports fold-pair weights; the
+primary benchmarks use the all-fold objective. Subsequent software releases
+beyond the frozen \texttt{v0.2.0.dev3} manuscript snapshot add boundary-pool
+FM and swap refinement, cut-relative rank acceptance with empirical-Bernstein
+uncertainty guards, importance-reweighted recursive ridge-leverage-score and
+power-aware landmark sampling, stratified per-class capacity constraints, and
+float64 fold-sum accumulation at million-row scale; these post-freeze
+capabilities are documented in the repository changelog and are not
+retroactively claimed by the frozen benchmark tables above.
+
+\section*{Data and code availability}
+
+Code, manuscript sources, compiled PDFs, study manifests and saved assignments
+for the completed revision are available on
+\href{https://github.com/Ray16/PALM/tree/a171cfd0a3cc42feefa10b05a41c6eff1f80c5ff/publications/lowrank_2026}{GitHub
+at \texttt{a171cfd}},
+including the direct-kernel, CCPart and component controls in
+\path{revision_20261103_controls}. Earlier primary evidence is preserved in the
+\href{https://github.com/Ray16/PALM/tree/lowrank-v0.2.0-review-20261026/publications/lowrank_2026}{versioned
+PALM manuscript release}. The primary numerical implementation is pinned to
+commit \texttt{f7e0866}; the delivered source and environment records identify
+later documentation and manuscript changes and reproduction adapters.
+Public-input recipes and checksums accompany the records. The earlier
+\href{https://github.com/Ray16/PALM/tree/lowrank-v0.1.0-review-20261021-r2/publications/lowrank_2026}{v0.1
+review release} preserves the archival experiments. MoleculeNet, ChEMBL, QMOF,
+Materials Project and SIMPD inputs retain their original attribution and terms.
+Native PCQM4Mv2, MOSES and ogbg-molpcba source identities, selective metadata
+retrieval, retained-row maps and benchmark artifacts are documented in
+\path{revision_20261104_native_splits}. Raw metadata and regenerable packed
+fingerprints are excluded from the public evidence bundle; their pinned
+download recipes and checksums are included.
+The ODAC25 addition, frozen adapter, compact evidence and assignment maps are
+included in \path{odac25_case} on the
+\href{https://github.com/Ray16/PALM/tree/412eb235a8f0ff731eebf7a7c583cf76b6b2a77b/publications/lowrank_2026}{ODAC25
+commit \texttt{412eb23}}; its dataset sources retain their CC-BY-4.0 attribution. The
+expanded metadata caches can be regenerated from the pinned column-range
+requests and are not needed to rebuild the article.
+
+The December post-freeze scalar observations, original benchmark script,
+validated table generator and reporting manifest accompany the current draft at
+\href{https://github.com/Ray16/PALM/tree/main/manuscript}{\texttt{PALM/manuscript}}.
+The extension's original script identifies a producer based on
+\texttt{e02a347+}; its exact working state, assignments and full runtime
+environment were not retained. The reporting manifest preserves those
+limitations rather than assigning the extension to the frozen producer.
+
+\input{submission_metadata.tex}
+\section*{Acknowledgements and use of AI tools}
+OpenAI Codex and Anthropic Claude assisted with code development and review,
+analysis and manuscript preparation. The authors are responsible for the
+scientific claims, references and final submitted manuscript.
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+\end{document}

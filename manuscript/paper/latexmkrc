@@ -1,0 +1,7 @@
+# The supplement uses xr to refer to equations in manuscript.tex.
+# Generate the companion labels on a clean build or after main-source edits.
+if (!-e 'manuscript.aux' || -M 'manuscript.aux' > -M 'manuscript.tex') {
+    my $status = system('pdflatex', '-interaction=nonstopmode',
+                        '-halt-on-error', 'manuscript.tex');
+    die "Could not build manuscript cross-references\n" if $status != 0;
+}

@@ -1,0 +1,18 @@
+\begin{figure}[!htbp]
+\centering
+\fbox{\parbox{0.96\textwidth}{\small
+\textbf{Algorithm 1: Constrained Low-Rank Similarity Splitting}\\[2pt]
+\textbf{Input:} Features $X\in\mathbb{R}^{n\times d}$, PSD kernel $S$, power $p\ge1$, rank $r$, fold proportions $(q_c)_{c=1}^k$, tolerance $\epsilon\ge0$, restarts $R$, iterations $T$, optional capped groups $\mathcal{G}$.\\
+\textbf{Output:} Feasible fold assignment $z\in\{1,\dots,k\}^n$ and independent original-kernel audit.
+\begin{enumerate}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+\item \textbf{Targets \& corridor:} Compute integer targets $n_c$ via largest-remainder rounding and bounds $[l_c, u_c]$ from $(1\pm\epsilon)nq_c$ (exact counts when $\epsilon=0$).
+\item \textbf{Nystr\"om factorization ($O(nr)$ storage):} Select $r$ distinct landmarks; form landmark Gram $W$ (powered to $W^{\circ p}$), eigendecompose $W^{\circ p}=U\Lambda U^\top$ in float64, discard eigenvalues $\le \texttt{eigen\_rtol}\cdot\lambda_{\max}$, and construct $B = C^{\circ p} U_+ \Lambda_+^{-1/2}\in\mathbb{R}^{n\times r'}$ in row blocks.
+\item \textbf{Optional group contraction:} If $\mathcal{G}$ is supplied or built from capped top-$k$ edges above $\tau$, contract $B$ to group sums $G_g=\sum_{i\in g} B_i$ with weights $w_g=|g|$ (preserving Equation~\ref{main-eq:factor} exactly).
+\item \textbf{Multi-restart balanced assignment:} For each restart $1,\dots,R$, initialize feasible labels $z^{(0)}$ and repeat up to $T$ times: compute fold sums $p_c=\sum_{z_i=c} B_i$, score $M=BP^\top$ (subtracting self terms), propose capacity-feasible labels via sorted two-fold bounds or $k$-way regret-ordered peel, and accept only if $\cut_{\widetilde S}(z^{\text{new}})\le \cut_{\widetilde S}(z)$.
+\item \textbf{Monotone local refinement:} Refine the top candidates via legal single moves (corridor $\epsilon>0$) or count-preserving pairwise swaps ($\epsilon=0$) using incremental fold-sum updates; retain the lowest-objective feasible partition.
+\item \textbf{Independent audit:} Evaluate original-kernel global overlap $L_S/\mathbb{E}[L_S]$, nearest-training similarity $\nnl$, and sampled returned-cut fidelity against exact $S$.
+\end{enumerate}
+}}
+\caption{Summary of the constrained low-rank similarity splitting algorithm.}
+\label{fig:algorithm}
+\end{figure}

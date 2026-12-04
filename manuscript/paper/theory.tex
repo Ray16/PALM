@@ -1,0 +1,106 @@
+\section{Objective identities and conditional bounds}
+\label{app:theory}
+
+Let $H\in\{0,1\}^{n\times k}$ be the assignment matrix, with one nonzero per row,
+and let $h_c$ denote its columns. The cross-fold mask is
+$\mathbf{1}\mathbf{1}^\top-HH^\top$ and has zero diagonal. Consequently,
+\begin{equation}
+ \cut_S(H)=\tfrac12\left(\mathbf{1}^\top S\mathbf{1}
+                       -\sum_c h_c^\top S h_c\right).
+\end{equation}
+Substituting $S=BB^\top$ yields Equation~\ref{main-eq:factor}. Group contraction is exact
+because a whole group's contribution to every block sum is the sum of its rows.
+This statement concerns retained groups; dissolving a group changes the admissible
+partition set rather than invalidating the identity.
+
+For a positive-semidefinite kernel with features $\phi_i$, its integer elementwise
+power has features $\phi_i^{\otimes p}$ because
+$\langle\phi_i^{\otimes p},\phi_j^{\otimes p}\rangle=
+\langle\phi_i,\phi_j\rangle^p$. This gives the stated positive-semidefinite
+property directly and explains why arbitrary fractional powers are not accepted.
+For the two primary kernels used in this work: binary Tanimoto similarity is
+positive semidefinite on nonzero binary vectors \citep{ralai2005} (with
+zero vectors contributing zero rows/columns, which preserves positive
+semidefiniteness), and the bounded Euclidean kernel
+$k(x,y)=(1+\|x-y\|_2)^{-1}$ is positive semidefinite on $\mathbb{R}^d$ for all $d$
+via the Laplace-transform representation
+$(1+\|x-y\|_2)^{-1}=\int_0^\infty e^{-s}e^{-s\|x-y\|_2}\,\mathrm{d}s$
+as a nonnegative mixture of positive-definite Laplacian kernels.
+
+For a rank-$d$ feature map, the symmetric tensor-product representation of an
+integer power has dimension at most $\binom{d+p-1}{p}$ (and the matrix rank
+cannot exceed $n$). This upper bound allows rank expansion; it does not prove
+that effective rank grows or that every eigenspectrum flattens. When normalized
+nonnegative off-diagonal similarities are below one, powering shrinks them
+relative to the unit diagonal. This offers a possible explanation for the
+observed compression difficulty, but the measured cut errors, rather than a
+universal spectral claim, support our empirical conclusion.
+
+For nonnegative similarities, let $N_\tau(z)$ count unordered crossing pairs
+with $S_{ij}\ge\tau>0$. Each such pair contributes at least $\tau^p$, so
+\begin{equation}
+ \cut_{S^{\circ p}}(z)\ge\tau^p N_\tau(z).
+\end{equation}
+Thus the powered cut supplies a soft penalty on the number of strong crossing
+pairs. For a fixed nonempty set of crossing pairs,
+$\lim_{p\to\infty}\cut_{S^{\circ p}}(z)^{1/p}
+=\max_{i<j:z_i\ne z_j}S_{ij}$, by the finite-dimensional $\ell_p$ norm limit.
+This is the maximum over all crossing pairs, not the average of per-test-point
+nearest neighbors used in $\nnl$. The power therefore provides a principled
+tail surrogate, without making the optimized objective identical to the
+evaluation metric. A rank-limited factor introduces a separate approximation
+error for each power.
+
+For symmetric residual $E=S-BB^\top$, the spectral norm inequality
+$|v^\top E v|\le\|E\|_2\|v\|^2$ gives
+\begin{align}
+ |\cut_S(H)-\cut_{BB^\top}(H)|
+ &\le\tfrac12\|E\|_2\left(\|\mathbf{1}\|^2+\sum_c\|h_c\|^2\right)\\
+ &=n\|E\|_2\equiv\delta.
+ \label{eq:bound}
+\end{align}
+When $S\succeq0$ and $\widetilde S=CW^\dagger C^\top$ is the exact Nystr\"om
+approximation without truncation, the Schur complement satisfies
+$E=S-\widetilde S\succeq0$, so $\mathbf{1}^\top E\mathbf{1}\ge0$ and
+$\sum_c h_c^\top E h_c\ge0$ both have the same sign; the difference of two
+nonnegative terms bounded by $n\|E\|_2$ then tightens the bound by a factor of
+two to $|\cut_S(H)-\cut_{\widetilde S}(H)|\le\tfrac12 n\|E\|_2$. Discarding positive landmark eigendirections preserves the positive-semidefinite
+residual in exact arithmetic. Floating-point factor construction and storage
+can introduce negative residual eigenvalues, so Equation~\ref{eq:bound}
+retains the general symmetric constant $n\|E\|_2$.
+The bound is uniform across assignments and can be loose in practice. If a solver
+returns $\widehat H$ with approximate-kernel objective at most $\eta$ above the
+minimum over a specified feasible set, then
+\begin{equation}
+ \cut_S(\widehat H)\le\min_{H\ \mathrm{feasible}}\cut_S(H)+2\delta+\eta.
+\end{equation}
+Our heuristic does not certify $\eta$, so this conditional inequality is not an
+empirical optimality guarantee. It also requires comparing the same feasible set;
+grouping, count changes and kernel sharpening alter the optimization problem.
+
+Moving a factor row $b$ from block $a$ to $c$ replaces $(p_a,p_c)$ by
+$(p_a-b,p_c+b)$. Expansion of Equation~\ref{main-eq:factor} gives the change in
+cut $\Delta\cut=\cut_{\mathrm{new}}-\cut_{\mathrm{old}}=b^\top p_a-b^\top p_c-\|b\|^2$,
+or equivalently a cut reduction $R(b:a\to c)=-\Delta\cut=b^\top p_c-b^\top p_a+\|b\|^2$
+(positive when the move improves the objective). For a pairwise swap of factor
+rows $u$ (in $a$) and $v$ (in $c$), the net cut reduction is
+$R(u:a\to c)+R(v:c\to a)-2u^\top v$.
+These identities hold for group sums as well. Searching only a finite set of swap
+candidates preserves the validity of an accepted move, but does not establish
+that no improving swap exists elsewhere.
+
+If all fold counts equal a fixed value $m$, kernel k-means maximizes
+$m^{-1}\sum_c\|p_c\|^2$ and agrees with dense-cut minimization. For unequal fixed
+counts $n_c$, unweighted cut minimization maximizes $\sum_c\|p_c\|^2$ where each
+term scales as $O(n_c^2)$: under an 80/10/10 split the training fold carries
+$64\times$ the quadratic weight of each evaluation fold (and over $2{,}100\times$
+in the 97.9/2.1 ODAC25 holdout). This asymmetry can favor retaining dense, high-degree clusters in the large
+training fold and placing peripheral entities in smaller folds; it does not
+determine every assignment independently of the kernel and feasible set.
+This structural bias differs from normalized or ratio cuts (which divide each
+term by $n_c$ or fold degree) and explains why severe composition or label-ratio
+shifts can occur under skewed fold capacities unless explicit stratification or
+grouping constraints are imposed. For a capacity corridor, the fold sizes
+themselves also vary with the assignment, so ordinary kernel k-means convergence
+or approximation guarantees do not transfer without further assumptions.
+

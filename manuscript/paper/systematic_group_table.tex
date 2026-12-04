@@ -1,0 +1,9 @@
+\begin{table}[htbp]\centering
+\begin{tabular}{lrr}\toprule
+Assignment & Global overlap / random $\downarrow$ & Mean nearest similarity $\downarrow$\\\midrule
+Feasible groups & $0.959 \pm 0.027$ & $0.387 \pm 0.043$\\
+Groups + ordinary factor & $0.791 \pm 0.119$ & $0.306 \pm 0.041$\\
+Groups + cubed factor & $0.745 \pm 0.139$ & $0.292 \pm 0.016$\\
+\bottomrule\end{tabular}
+\caption{Optimization beyond grouping. Every comparison retains the same entities, constructed groups and exact 80/10/10 counts. Values report mean $\pm$ SD across the six dataset means (each averaged over three seeds). The factor optimizer starts from the feasible control and preserves every group. Both optimized settings improve both measures on all six datasets. Lower values indicate less overlap.}
+\label{tab:matched-groups}\end{table}

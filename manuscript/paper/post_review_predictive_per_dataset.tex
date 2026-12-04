@@ -1,0 +1,84 @@
+\begin{table}[htbp]\centering\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrr}\toprule
+Split & $L_S$ & Nearest & Shift & RF & XGB\\\midrule
+Random & $0.341\pm0.003$ & $0.547\pm0.025$ & $0.152\pm0.092$ & $2.158\pm0.528$ & $1.951\pm0.395$\\
+Scaffold & $0.238\pm0.000$ & $0.262\pm0.007$ & $0.692\pm0.047$ & $4.610\pm0.626$ & $4.311\pm0.612$\\
+Plain & $0.143\pm0.000$ & $0.345\pm0.072$ & $0.260\pm0.185$ & $3.823\pm1.143$ & $3.313\pm1.035$\\
+Stratified & $0.151\pm0.000$ & $0.337\pm0.057$ & $0.260\pm0.053$ & $4.933\pm1.011$ & $4.245\pm0.702$\\
+Combined (RLS) & $0.168\pm0.003$ & $0.265\pm0.025$ & $0.363\pm0.117$ & $3.768\pm0.924$ & $3.270\pm0.775$\\
+\bottomrule\end{tabular}
+\caption{FreeSolv: 642 finite-label records; RF and XGB report RMSE. Entries are mean $\pm$ sample SD over five seeds. SD combines split and learner variation because the same seed indexes both; it is not a confidence interval. Global is the raw cross-fold similarity fraction $L_S$, without random-expectation normalization, Nearest is exact mean maximum test-to-training Tanimoto, and Shift uses the definition in the main predictive table.}
+\label{tab:predictive-freesolv}\end{table}
+\begin{table}[htbp]\centering\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrr}\toprule
+Split & $L_S$ & Nearest & Shift & RF & XGB\\\midrule
+Random & $0.342\pm0.007$ & $0.564\pm0.024$ & $0.102\pm0.076$ & $1.328\pm0.066$ & $1.243\pm0.013$\\
+Scaffold & $0.312\pm0.002$ & $0.389\pm0.007$ & $0.470\pm0.019$ & $1.838\pm0.065$ & $1.741\pm0.096$\\
+Plain & $0.180\pm0.000$ & $0.274\pm0.004$ & $0.566\pm0.024$ & $1.720\pm0.062$ & $1.525\pm0.034$\\
+Stratified & $0.188\pm0.000$ & $0.327\pm0.066$ & $0.037\pm0.005$ & $2.303\pm0.100$ & $2.166\pm0.152$\\
+Combined (RLS) & $0.219\pm0.004$ & $0.271\pm0.013$ & $0.524\pm0.237$ & $1.726\pm0.141$ & $1.597\pm0.139$\\
+\bottomrule\end{tabular}
+\caption{ESOL: 1,128 finite-label records; RF and XGB report RMSE. Entries are mean $\pm$ sample SD over five seeds. SD combines split and learner variation because the same seed indexes both; it is not a confidence interval. Global is the raw cross-fold similarity fraction $L_S$, without random-expectation normalization, Nearest is exact mean maximum test-to-training Tanimoto, and Shift uses the definition in the main predictive table.}
+\label{tab:predictive-esol}\end{table}
+\begin{table}[htbp]\centering\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrr}\toprule
+Split & $L_S$ & Nearest & Shift & RF & XGB\\\midrule
+Random & $0.340\pm0.001$ & $0.645\pm0.005$ & $0.056\pm0.033$ & $0.848\pm0.038$ & $0.814\pm0.032$\\
+Scaffold & $0.337\pm0.001$ & $0.540\pm0.007$ & $0.043\pm0.030$ & $1.003\pm0.014$ & $0.977\pm0.015$\\
+Plain & $0.270\pm0.000$ & $0.409\pm0.006$ & $0.170\pm0.088$ & $1.088\pm0.082$ & $1.055\pm0.066$\\
+Stratified & $0.271\pm0.000$ & $0.409\pm0.007$ & $0.034\pm0.014$ & $1.077\pm0.044$ & $1.051\pm0.049$\\
+Combined (RLS) & $0.297\pm0.002$ & $0.302\pm0.022$ & $0.132\pm0.084$ & $1.216\pm0.043$ & $1.155\pm0.055$\\
+\bottomrule\end{tabular}
+\caption{Lipophilicity: 4,200 finite-label records; RF and XGB report RMSE. Entries are mean $\pm$ sample SD over five seeds. SD combines split and learner variation because the same seed indexes both; it is not a confidence interval. Global is the raw cross-fold similarity fraction $L_S$, without random-expectation normalization, Nearest is exact mean maximum test-to-training Tanimoto, and Shift uses the definition in the main predictive table.}
+\label{tab:predictive-lipophilicity}\end{table}
+\begin{table}[htbp]\centering\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrr}\toprule
+Split & $L_S$ & Nearest & Shift & RF & XGB\\\midrule
+Random & $0.341\pm0.003$ & $0.794\pm0.009$ & $0.042\pm0.028$ & $0.884\pm0.037$ & $0.881\pm0.031$\\
+Scaffold & $0.331\pm0.002$ & $0.722\pm0.008$ & $0.103\pm0.033$ & $0.847\pm0.027$ & $0.824\pm0.034$\\
+Plain & $0.255\pm0.000$ & $0.465\pm0.050$ & $0.327\pm0.015$ & $0.744\pm0.026$ & $0.675\pm0.019$\\
+Stratified & $0.259\pm0.000$ & $0.583\pm0.004$ & $0.000\pm0.000$ & $0.842\pm0.029$ & $0.845\pm0.013$\\
+Combined (RLS) & $0.268\pm0.002$ & $0.309\pm0.033$ & $0.244\pm0.133$ & $0.672\pm0.104$ & $0.685\pm0.091$\\
+\bottomrule\end{tabular}
+\caption{BACE: 1,513 finite-label records; RF and XGB report ROC-AUC. Entries are mean $\pm$ sample SD over five seeds. SD combines split and learner variation because the same seed indexes both; it is not a confidence interval. Global is the raw cross-fold similarity fraction $L_S$, without random-expectation normalization, Nearest is exact mean maximum test-to-training Tanimoto, and Shift uses the definition in the main predictive table.}
+\label{tab:predictive-bace}\end{table}
+\begin{table}[htbp]\centering\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrr}\toprule
+Split & $L_S$ & Nearest & Shift & RF & XGB\\\midrule
+Random & $0.341\pm0.004$ & $0.598\pm0.007$ & $0.022\pm0.019$ & $0.911\pm0.011$ & $0.925\pm0.014$\\
+Scaffold & $0.345\pm0.001$ & $0.459\pm0.012$ & $0.018\pm0.010$ & $0.892\pm0.050$ & $0.887\pm0.046$\\
+Plain & $0.236\pm0.000$ & $0.269\pm0.047$ & $0.035\pm0.007$ & $0.838\pm0.085$ & $0.735\pm0.071$\\
+Stratified & $0.237\pm0.000$ & $0.275\pm0.047$ & $0.000\pm0.000$ & $0.841\pm0.096$ & $0.775\pm0.047$\\
+Combined (RLS) & $0.251\pm0.001$ & $0.255\pm0.019$ & $0.102\pm0.082$ & $0.786\pm0.074$ & $0.739\pm0.072$\\
+\bottomrule\end{tabular}
+\caption{BBBP: 2,039 finite-label records; RF and XGB report ROC-AUC. Entries are mean $\pm$ sample SD over five seeds. SD combines split and learner variation because the same seed indexes both; it is not a confidence interval. Global is the raw cross-fold similarity fraction $L_S$, without random-expectation normalization, Nearest is exact mean maximum test-to-training Tanimoto, and Shift uses the definition in the main predictive table.}
+\label{tab:predictive-bbbp}\end{table}
+\begin{table}[htbp]\centering\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrr}\toprule
+Split & $L_S$ & Nearest & Shift & RF & XGB\\\midrule
+Random & $0.339\pm0.001$ & $0.590\pm0.005$ & $0.005\pm0.005$ & $0.809\pm0.081$ & $0.782\pm0.087$\\
+Scaffold & $0.333\pm0.000$ & $0.440\pm0.003$ & $0.004\pm0.005$ & $0.728\pm0.049$ & $0.667\pm0.030$\\
+Plain & $0.191\pm0.000$ & $0.315\pm0.002$ & $0.020\pm0.004$ & $0.788\pm0.027$ & $0.725\pm0.034$\\
+Stratified & $0.192\pm0.000$ & $0.320\pm0.002$ & $0.000\pm0.000$ & $0.910\pm0.016$ & $0.897\pm0.028$\\
+Combined (RLS) & $0.238\pm0.002$ & $0.297\pm0.006$ & $0.031\pm0.008$ & $0.641\pm0.100$ & $0.589\pm0.077$\\
+\bottomrule\end{tabular}
+\caption{Tox21--NR-AR: 7,258 finite-label records; RF and XGB report ROC-AUC. Entries are mean $\pm$ sample SD over five seeds. SD combines split and learner variation because the same seed indexes both; it is not a confidence interval. Global is the raw cross-fold similarity fraction $L_S$, without random-expectation normalization, Nearest is exact mean maximum test-to-training Tanimoto, and Shift uses the definition in the main predictive table.}
+\label{tab:predictive-tox21}\end{table}
+\begin{table}[htbp]\centering\small
+\begin{tabular}{lrrrr}\toprule
+Dataset & $\Delta$ RF & SD & $\Delta$ XGB & SD\\\midrule
+FreeSolv & +1.110 & 1.102 & +0.932 & 0.809\\
+ESOL & +0.583 & 0.142 & +0.641 & 0.154\\
+Lipophilicity & -0.011 & 0.093 & -0.004 & 0.084\\
+BACE & +0.098 & 0.043 & +0.171 & 0.029\\
+BBBP & +0.002 & 0.147 & +0.040 & 0.107\\
+Tox21--NR-AR & +0.122 & 0.035 & +0.172 & 0.045\\
+\bottomrule\end{tabular}
+\caption{Paired stratified-minus-plain changes for each dataset, with sample SD of the five paired changes. Positive changes increase RMSE for regression and increase ROC-AUC for classification. No cross-dataset raw-RMSE average or hypothesis test is reported.}
+\label{tab:predictive-paired}\end{table}
